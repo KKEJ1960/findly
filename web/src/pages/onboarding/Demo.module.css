@@ -1,0 +1,345 @@
+/*
+ * Les styles de base montrent la démo FIGÉE sur l'histoire d'Emmanuel, étape
+ * « Il accepte » (bouton enfoncé) : c'est ce qu'on voit si l'utilisateur réduit
+ * les animations (pas d'alternance).
+ *
+ * Deux histoires de 6 s alternent (cycle de 12 s). Chronologie d'une histoire :
+ *   0–14 %  la notification glisse du haut          → étape 1
+ *  26–33 %  le bouton s'enfonce                      → étape 2 (dès 27 %)
+ *  40–58 %  la carte flashe deux fois « … te voit ! »
+ *  63–92 %  la distance s'allume                     → étape 3 (dès 60 %)
+ *  92–100 % tout s'efface, l'autre histoire commence
+ * Les étapes numérotées suivent la boucle de 6 s : elles restent synchronisées.
+ */
+.demo {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.card {
+  position: relative;
+  height: 112px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  background: var(--surface);
+}
+
+.story {
+  position: absolute;
+  inset: 0;
+  padding: 14px;
+}
+
+.storyB {
+  visibility: hidden;
+}
+
+.notification {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  border-radius: 50%;
+  color: var(--on-accent);
+  font-family: var(--font-display);
+  font-weight: 800;
+}
+
+.avatarImage {
+  width: 100%;
+  height: 100%;
+  transform: scale(1.12) translateY(4%);
+}
+
+.text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Peut passer sur deux lignes (« Emmanuel te cherche ») plutôt qu'être coupé. */
+.title {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.time {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.button {
+  flex: none;
+  padding: 8px 12px;
+  border-radius: var(--r-button);
+  background: var(--accent-press);
+  color: var(--on-accent);
+  font-size: 13px;
+  font-weight: 700;
+  transform: scale(0.95);
+}
+
+/* Toujours visible : en --muted tant qu'on ne s'est pas encore trouvés. */
+.distance {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 14px;
+  color: var(--muted);
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.arrow {
+  color: var(--muted);
+  transform: rotate(45deg);
+}
+
+.flash {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 800;
+  opacity: 0;
+}
+
+.steps {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 0;
+  padding: 0 4px;
+  list-style: none;
+  font-size: 12.5px;
+}
+
+.step {
+  color: var(--muted);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* État figé : « Il accepte » */
+.step2 {
+  color: var(--text);
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .storyA {
+    animation: kf-story-a 12s step-end infinite;
+  }
+
+  .storyB {
+    animation: kf-story-b 12s step-end infinite;
+  }
+
+  .notification {
+    animation: kf-notification 6s ease-out infinite;
+  }
+
+  .button {
+    animation: kf-press 6s ease-in-out infinite;
+  }
+
+  .flash {
+    animation: kf-flash 6s linear infinite;
+  }
+
+  .distance {
+    animation: kf-distance 6s ease-out infinite;
+  }
+
+  .arrow {
+    animation: kf-arrow 6s ease-out infinite;
+  }
+
+  .step1 {
+    animation: kf-step1 6s linear infinite;
+  }
+
+  .step2 {
+    animation: kf-step2 6s linear infinite;
+  }
+
+  .step3 {
+    animation: kf-step3 6s linear infinite;
+  }
+}
+
+/* Alternance des histoires (step-end : bascule nette à mi-cycle).
+   Préfixe kf- : en camelCase, « story-a » entrerait en collision avec la classe .storyA. */
+@keyframes kf-story-a {
+  0% {
+    visibility: visible;
+  }
+  50% {
+    visibility: hidden;
+  }
+}
+
+@keyframes kf-story-b {
+  0% {
+    visibility: hidden;
+  }
+  50% {
+    visibility: visible;
+  }
+}
+
+@keyframes kf-notification {
+  0%,
+  3% {
+    opacity: 0;
+    transform: translateY(-130%);
+  }
+  14%,
+  90% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  97%,
+  100% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+}
+
+@keyframes kf-press {
+  0%,
+  26% {
+    background: var(--accent);
+    transform: scale(1);
+  }
+  29% {
+    background: var(--accent-press);
+    transform: scale(0.95);
+  }
+  33%,
+  100% {
+    background: var(--accent);
+    transform: scale(1);
+  }
+}
+
+@keyframes kf-flash {
+  0%,
+  39% {
+    opacity: 0;
+  }
+  40%,
+  46% {
+    opacity: 1;
+  }
+  47%,
+  50% {
+    opacity: 0;
+  }
+  51%,
+  58% {
+    opacity: 1;
+  }
+  59%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes kf-distance {
+  0%,
+  62% {
+    color: var(--muted);
+  }
+  66%,
+  92% {
+    color: var(--text);
+  }
+  97%,
+  100% {
+    color: var(--muted);
+  }
+}
+
+@keyframes kf-arrow {
+  0%,
+  62% {
+    color: var(--muted);
+  }
+  66%,
+  92% {
+    color: var(--accent);
+  }
+  97%,
+  100% {
+    color: var(--muted);
+  }
+}
+
+@keyframes kf-step1 {
+  0%,
+  26% {
+    color: var(--text);
+    font-weight: 700;
+  }
+  27%,
+  100% {
+    color: var(--muted);
+    font-weight: 500;
+  }
+}
+
+@keyframes kf-step2 {
+  0%,
+  26% {
+    color: var(--muted);
+    font-weight: 500;
+  }
+  27%,
+  59% {
+    color: var(--text);
+    font-weight: 700;
+  }
+  60%,
+  100% {
+    color: var(--muted);
+    font-weight: 500;
+  }
+}
+
+@keyframes kf-step3 {
+  0%,
+  59% {
+    color: var(--muted);
+    font-weight: 500;
+  }
+  60%,
+  96% {
+    color: var(--text);
+    font-weight: 700;
+  }
+  97%,
+  100% {
+    color: var(--muted);
+    font-weight: 500;
+  }
+}

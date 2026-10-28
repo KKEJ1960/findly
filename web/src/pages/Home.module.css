@@ -1,0 +1,67 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  /* Laisse la place à la barre du bas flottante. */
+  padding-bottom: calc(var(--bottom-nav-height) + 36px);
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.top {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 0 var(--gutter);
+}
+
+.hero {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 128px;
+}
+
+.heroText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.greeting {
+  font-size: 32px;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.tagline {
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.heroImage {
+  flex: none;
+  width: 128px;
+  height: 128px;
+  object-fit: contain;
+}
+
+.ctaSkeleton {
+  border-radius: var(--r-card);
+}
+
+.error {
+  padding: 12px 14px;
+  border: 1px solid var(--danger);
+  border-radius: 14px;
+  color: var(--danger);
+  font-size: 14px;
+  font-weight: 600;
+}

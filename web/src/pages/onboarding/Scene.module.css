@@ -1,0 +1,152 @@
+/* --- Grande scène (étape 1) --- */
+.scene {
+  position: relative;
+  flex: 1;
+  min-height: 300px;
+  overflow: hidden; /* le disque déborde : coupé net aux bords de l'écran */
+}
+
+/* Zone du disque : un peu plus large que l'écran et plus basse que la scène,
+   pour que le disque déborde sur les côtés et en bas. */
+.discArea {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  width: min(calc(100% + 36px), 540px);
+  height: calc(100% + 26px);
+  overflow: visible;
+  transform: translateX(-50%);
+}
+
+.disc {
+  fill: var(--accent);
+}
+
+/* Ondes radar : fines, en aplat, sans flou. */
+.ring {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.ring1 {
+  opacity: 0.35;
+  transform: scale(1.08);
+}
+
+.ring2 {
+  opacity: 0.2;
+  transform: scale(1.16);
+}
+
+.ring3 {
+  opacity: 0.1;
+  transform: scale(1.24);
+}
+
+/* Contour sombre en aplat (style autocollant) : détache le personnage et Blip, orange sur orange. */
+.character,
+.blip,
+.miniBlip {
+  filter: drop-shadow(2px 0 0 var(--bg)) drop-shadow(-2px 0 0 var(--bg)) drop-shadow(0 2px 0 var(--bg))
+    drop-shadow(0 -2px 0 var(--bg));
+}
+
+/* Personnage posé sur le bas du disque. */
+.character {
+  position: absolute;
+  bottom: 6%;
+  left: 50%;
+  width: auto;
+  height: 86%;
+  max-width: none;
+  transform: translateX(-46%);
+}
+
+.contactShadow {
+  position: absolute;
+  bottom: calc(6% - 9px);
+  left: 50%;
+  width: min(150px, 38%);
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(18, 17, 16, 0.38);
+  transform: translateX(-50%);
+}
+
+/* Blip au-dessus de l'épaule gauche du personnage. */
+.blip {
+  position: absolute;
+  bottom: 68%;
+  left: calc(50% - min(138px, 34%));
+  width: min(76px, 20%);
+  height: auto;
+}
+
+/* --- Petite scène (étapes 2 et 3) --- */
+.mini {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 112px;
+  height: 112px;
+  margin: 4px auto 0;
+}
+
+.miniDisc {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.miniBlip {
+  position: relative;
+  width: 62px;
+  height: auto;
+}
+
+/* --- Animations (désactivées si l'utilisateur réduit les animations) --- */
+@media (prefers-reduced-motion: no-preference) {
+  .ring {
+    animation: radar 3s ease-out infinite;
+  }
+
+  .ring1 {
+    animation-delay: 0s;
+  }
+
+  .ring2 {
+    animation-delay: -1s;
+  }
+
+  .ring3 {
+    animation-delay: -2s;
+  }
+
+  .blip,
+  .miniBlip {
+    animation: float 4s ease-in-out infinite;
+  }
+}
+
+@keyframes radar {
+  from {
+    opacity: 0.35;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.3);
+  }
+}
+
+@keyframes float {
+  50% {
+    transform: translateY(-8px);
+  }
+}

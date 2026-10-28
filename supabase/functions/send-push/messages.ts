@@ -1,0 +1,243 @@
+// =============================================================================
+// Findly — Quelles notifications envoyer, à qui et quand (logique pure)
+// =============================================================================
+// Aucune dépendance : importé par index.ts (Edge Function, Deno) et testé par
+// scripts/e2e-test.mjs (Node).
+// =============================================================================
+
+export type SearchStatus = "pending" | "active" | "refused" | "cancelled" | "ended" | "expired";
+
+export interface SearchSession {
+  id: string;
+  requester_id: string;
+  target_id: string;
+  status: SearchStatus;
+  created_at: string;
+  expires_at: string;
+  ended_by: string | null;
+  found_at?: string | null;
+}
+
+export interface Friendship {
+  id: string;
+  requester_id: string;
+  addressee_id: string;
+  status: "pending" | "accepted";
+}
+
+export type WebhookPayload =
+  | { type: "INSERT" | "UPDATE"; table: "search_sessions"; record: SearchSession; old_record: SearchSession | null }
+  | { type: "INSERT" | "UPDATE"; table: "friendships"; record: Friendship; old_record: Friendship | null };
+
+/** Réglage qui autorise (ou non) une notification ; `always` : garde-fou, toujours envoyée. */
+export type NotifySetting = "notify_friend_requests" | "notify_searches" | "notify_accepted" | "always";
+
+export type RecipientSettings = Partial<Record<Exclude<NotifySetting, "always">, boolean>>;
+
+export interface PushMessage {
+  recipientId: string;
+  setting: NotifySetting;
+  title: string;
+  body: string;
+  tag: string;
+  url: string;
+  ttl: number; // secondes pendant lesquelles le service push garde le message
+  urgency: "very-low" | "low" | "normal" | "high";
+  requireInteraction?: boolean;
+  actions?: { action: string; title: string }[];
+  data: Record<string, string>;
+}
+
+/** Premier mot du nom affiché. */
+export function firstName(displayName: string | undefined, fallback: string): string {
+  return displayName?.trim().split(/\s+/)[0] || fallback;
+}
+
+/** Les ids dont on a besoin du prénom pour construire les messages. */
+export function peopleInvolved(payload: WebhookPayload): string[] {
+  return payload.table === "search_sessions"
+    ? [payload.record.requester_id, payload.record.target_id]
+    : [payload.record.requester_id, payload.record.addressee_id];
+}
+
+function sessionMinutes(s: SearchSession): number {
+  return Math.max(1, Math.round((Date.parse(s.expires_at) - Date.parse(s.created_at)) / 60_000));
+}
+
+function searchMessages(
+  type: "INSERT" | "UPDATE",
+  s: SearchSession,
+  old: SearchSession | null,
+  names: Map<string, string>,
+): PushMessage[] {
+  const requester = firstName(names.get(s.requester_id), "Un pote");
+  const target = firstName(names.get(s.target_id), "Ton pote");
+  // Même tag pour toute la vie d'une recherche : chaque notification remplace la précédente.
+  const tag = `search-${s.id}`;
+  const data = { type: "search", sessionId: s.id, status: s.status };
+
+  if (type === "INSERT") {
+    if (s.status === "active") {
+      // Recherche automatique : la cible est visible tout de suite. Garde-fou :
+      // cette notification part TOUJOURS, quels que soient ses réglages.
+      return [{
+        recipientId: s.target_id,
+        setting: "always",
+        title: `${requester} te cherche`,
+        body: `Tu es visible ${sessionMinutes(s)} min. Tu peux arrêter à tout moment.`,
+        tag,
+        url: `/recherche/${s.id}`,
+        ttl: 5 * 60,
+        urgency: "high",
+        requireInteraction: true,
+        actions: [{ action: "stop", title: "Arrêter" }],
+        data,
+      }];
+    }
+    if (s.status === "pending") {
+      return [{
+        recipientId: s.target_id,
+        setting: "notify_searches",
+        title: `${requester} te cherche`,
+        body: "Accepter de partager ta position ?",
+        tag,
+        url: `/demande/${s.id}`,
+        ttl: 5 * 60,
+        urgency: "high",
+        requireInteraction: true,
+        actions: [
+          { action: "accept", title: "Accepter" },
+          { action: "refuse", title: "Refuser" },
+        ],
+        data,
+      }];
+    }
+    return [];
+  }
+
+  if (!old || old.status === s.status) return [];
+  const base = { tag, url: `/recherche/${s.id}`, data };
+
+  switch (s.status) {
+    case "active":
+      return [{
+        ...base,
+        recipientId: s.requester_id,
+        setting: "notify_accepted",
+        title: "C'est parti !",
+        body: `${target} a accepté. Ouvre Findly pour vous retrouver.`,
+        ttl: 10 * 60,
+        urgency: "high",
+      }];
+
+    case "refused":
+      // Pas de notification pour un refus.
+      return [];
+
+    case "cancelled":
+      // Remplace la notification « … te cherche » restée chez la personne cherchée.
+      return [{
+        ...base,
+        recipientId: s.target_id,
+        setting: "notify_searches",
+        title: "Recherche annulée",
+        body: `${requester} a annulé sa recherche.`,
+        ttl: 60 * 60,
+        urgency: "low",
+      }];
+
+    case "ended": {
+      if (s.found_at) return []; // « On s'est retrouvés » : rien à annoncer.
+      const endedBy = s.ended_by === s.requester_id ? requester : target;
+      return [s.requester_id, s.target_id]
+        .filter((id) => id !== s.ended_by)
+        .map((recipientId) => ({
+          ...base,
+          recipientId,
+          setting: "notify_searches" as const,
+          title: "Recherche terminée",
+          body: `${endedBy} a arrêté le partage de position.`,
+          ttl: 60 * 60,
+          urgency: "normal" as const,
+        }));
+    }
+
+    case "expired":
+      if (old.status === "pending") {
+        return [{
+          ...base,
+          recipientId: s.requester_id,
+          setting: "notify_searches",
+          title: "Pas de réponse",
+          body: `${target} n'a pas répondu à ta demande.`,
+          ttl: 60 * 60,
+          urgency: "normal",
+        }];
+      }
+      return [s.requester_id, s.target_id].map((recipientId) => ({
+        ...base,
+        recipientId,
+        setting: "notify_searches" as const,
+        title: "Recherche terminée",
+        body: "Le partage de position s'est arrêté (durée maximale atteinte).",
+        ttl: 60 * 60,
+        urgency: "normal" as const,
+      }));
+
+    default:
+      return [];
+  }
+}
+
+function friendshipMessages(
+  type: "INSERT" | "UPDATE",
+  f: Friendship,
+  old: Friendship | null,
+  names: Map<string, string>,
+): PushMessage[] {
+  const data = { type: "friendship", friendshipId: f.id, status: f.status };
+
+  if (type === "INSERT" && f.status === "pending") {
+    return [{
+      recipientId: f.addressee_id,
+      setting: "notify_friend_requests",
+      title: "Nouvelle demande d'ami",
+      body: `${firstName(names.get(f.requester_id), "Quelqu'un")} veut être ton pote`,
+      tag: `friend-${f.id}`,
+      url: "/amis/demandes",
+      ttl: 24 * 60 * 60,
+      urgency: "normal",
+      data,
+    }];
+  }
+
+  if (type === "UPDATE" && old?.status === "pending" && f.status === "accepted") {
+    return [{
+      recipientId: f.requester_id,
+      setting: "notify_accepted",
+      title: "Nouveau pote",
+      body: `${firstName(names.get(f.addressee_id), "Ton pote")} a accepté ta demande`,
+      tag: `friend-${f.id}`,
+      url: "/amis",
+      ttl: 24 * 60 * 60,
+      urgency: "normal",
+      data,
+    }];
+  }
+
+  // Aucune notification pour un refus ou une suppression.
+  return [];
+}
+
+/** Messages à envoyer pour un événement de la base (avant filtrage par les réglages). */
+export function buildMessages(payload: WebhookPayload, names: Map<string, string>): PushMessage[] {
+  return payload.table === "search_sessions"
+    ? searchMessages(payload.type, payload.record, payload.old_record, names)
+    : friendshipMessages(payload.type, payload.record, payload.old_record, names);
+}
+
+/** Le destinataire veut-il ce message ? Les garde-fous (`always`) passent toujours. */
+export function shouldSend(message: PushMessage, settings: RecipientSettings | null | undefined): boolean {
+  if (message.setting === "always") return true;
+  return settings?.[message.setting] ?? true;
+}

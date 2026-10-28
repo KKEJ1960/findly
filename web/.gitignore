@@ -1,0 +1,41 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Variables d’environnement locales
+.env
+.env.*
+!.env.example
+
+# Service worker de développement (vite-plugin-pwa) et déploiement Vercel
+dev-dist
+.vercel
+
+# Secrets et clés (voir aussi le .gitignore racine)
+*.secrets*
+*.pem
+*.key
+*.p12
+*.pfx
+service-account*.json

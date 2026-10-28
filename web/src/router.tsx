@@ -1,0 +1,49 @@
+import { createBrowserRouter, Navigate } from 'react-router'
+import { TabLayout } from './layouts/TabLayout'
+import { CreditsPage, FriendSettingsPage, ProfileAvatarPage, SettingsPage } from './lazyPages'
+import AddFriend from './pages/AddFriend'
+import Found from './pages/Found'
+import FriendRequests from './pages/FriendRequests'
+import Friends from './pages/Friends'
+import Home from './pages/Home'
+import InstallIOS from './pages/InstallIOS'
+import Login from './pages/Login'
+import Onboarding from './pages/Onboarding'
+import Profile from './pages/Profile'
+import Request from './pages/Request'
+import Requests from './pages/Requests'
+import Search from './pages/Search'
+import { OnboardingGate } from './session/OnboardingGate'
+
+// Les notifications push (Edge Function send-push) ouvrent `/demande/:sessionId`,
+// `/recherche/:sessionId`, `/amis` et `/amis/demandes` : ces chemins doivent rester stables.
+// Le lien d'invitation ouvre `/ajouter?u=<pseudo>&t=<jeton>`.
+export const router = createBrowserRouter([
+  {
+    element: <OnboardingGate />,
+    children: [
+      {
+        element: <TabLayout />,
+        children: [
+          { path: '/', element: <Home /> },
+          { path: '/amis', element: <Friends /> },
+          { path: '/profil', element: <Profile /> },
+        ],
+      },
+      { path: '/bienvenue', element: <Onboarding /> },
+      { path: '/connexion', element: <Login /> },
+      { path: '/amis/demandes', element: <FriendRequests /> },
+      { path: '/ajouter', element: <AddFriend /> },
+      { path: '/demandes', element: <Requests /> },
+      { path: '/demande/:sessionId', element: <Request /> },
+      { path: '/recherche/:sessionId', element: <Search /> },
+      { path: '/retrouve/:sessionId', element: <Found /> },
+      { path: '/parametres', element: <SettingsPage /> },
+      { path: '/parametres/amis', element: <FriendSettingsPage /> },
+      { path: '/profil/avatar', element: <ProfileAvatarPage /> },
+      { path: '/credits', element: <CreditsPage /> },
+      { path: '/installer-ios', element: <InstallIOS /> },
+      { path: '*', element: <Navigate to="/" replace /> },
+    ],
+  },
+])

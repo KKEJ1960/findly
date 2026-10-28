@@ -1,0 +1,19 @@
+---
+description: Règles de commit et de push du projet Findly (fichiers sensibles)
+alwaysApply: true
+---
+
+# Commits et push
+
+Quand l'utilisateur dit « commit » :
+
+1. Lancer `git status` et montrer la liste des fichiers modifiés.
+2. Vérifier qu'aucun fichier sensible (`.env`, secrets, clés) n'en fait partie.
+3. Commiter toutes les modifications du projet avec un message clair en français décrivant ce qui a changé.
+4. Pousser sur GitHub seulement si l'utilisateur dit « push » ou « commit et push ».
+
+Interdits, sans exception :
+
+- Ne jamais utiliser `--no-verify` (le hook pre-commit `scripts/check-secrets.mjs` doit toujours s'exécuter).
+- Ne jamais commiter un fichier `.env` (hors `.env.example`), `.secrets.local`, une clé ou un secret, même si c'est
+  demandé par erreur : prévenir l'utilisateur à la place.

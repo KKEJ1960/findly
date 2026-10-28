@@ -1,0 +1,9 @@
+<!-- Findly — modèle « Nouveau mot de passe » : à coller dans Supabase → Authentication → Emails → Templates. -->
+<div style="font-family: Arial, Helvetica, sans-serif; color: #121110; max-width: 420px;">
+  <h2 style="margin: 0 0 12px;">Nouveau mot de passe</h2>
+  <p style="margin: 0 0 16px;">Voici ton code pour choisir un nouveau mot de passe Findly :</p>
+  <p style="margin: 0 0 16px; font-size: 32px; font-weight: bold; letter-spacing: 8px;">{{ .Token }}</p>
+  <p style="margin: 0; color: #6b6660; font-size: 13px;">
+    Ton code Findly : {{ .Token }}. Il expire dans quelques minutes. Si tu n’as rien demandé, ignore cet email.
+  </p>
+</div>

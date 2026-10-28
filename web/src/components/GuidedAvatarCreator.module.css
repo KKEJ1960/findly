@@ -1,0 +1,281 @@
+.guided {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+/* --- Barre du haut : progression + quitter --- */
+.topBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px 4px var(--gutter);
+}
+
+.progressText {
+  font-weight: 700;
+}
+
+.iconButton {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--tap);
+  height: var(--tap);
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.progress {
+  height: 6px;
+  margin: 0 var(--gutter);
+  overflow: hidden;
+  border-radius: var(--r-button);
+  background: var(--surface-2);
+}
+
+.progressFill {
+  display: block;
+  height: 100%;
+  border-radius: var(--r-button);
+  background: var(--accent);
+  transition: width 250ms ease;
+}
+
+/* --- Aperçu : touche-le pour voir le récapitulatif --- */
+.previewButton {
+  align-self: center;
+  flex: none;
+  width: 140px;
+  height: 140px;
+  margin: 14px 0 6px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.previewImage {
+  width: 100%;
+  height: 100%;
+  transform: scale(1.12) translateY(4%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .previewImage {
+    animation: kf-bounce 360ms ease-out;
+  }
+}
+
+@keyframes kf-bounce {
+  0% {
+    transform: scale(1.12) translateY(4%);
+  }
+  40% {
+    transform: scale(1.2) translateY(1%);
+  }
+  70% {
+    transform: scale(1.09) translateY(5%);
+  }
+  100% {
+    transform: scale(1.12) translateY(4%);
+  }
+}
+
+/* --- Contenu de l'étape --- */
+.content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  padding: 8px var(--gutter) 20px;
+  overflow-y: auto;
+}
+
+.title {
+  font-size: 28px;
+  letter-spacing: -0.02em;
+}
+
+.title:focus {
+  outline: none;
+}
+
+.chips {
+  display: flex;
+  gap: 8px;
+  margin: 0 calc(-1 * var(--gutter));
+  padding: 2px var(--gutter);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.chips::-webkit-scrollbar {
+  display: none;
+}
+
+.chip {
+  flex: none;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-button);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.chip[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.note {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* --- Pied : Retour · Passer · Suivant --- */
+.footer {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px var(--gutter) calc(14px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.footerRow {
+  flex-direction: row;
+}
+
+.primary,
+.secondary {
+  min-height: 52px;
+  padding: 0 18px;
+  border-radius: var(--r-button);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.primary {
+  flex: 1;
+  border: 0;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 17px;
+}
+
+.primary:active {
+  background: var(--accent-press);
+}
+
+.secondary {
+  flex: none;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.secondary:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* --- Récapitulatif --- */
+.summaryBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  padding: 0 var(--gutter) 20px;
+  overflow-y: auto;
+}
+
+/* Comme l'écran Bienvenue : grand disque orange en aplat, l'avatar posé dessus. */
+.stage {
+  position: relative;
+  flex: none;
+  align-self: center;
+  width: 240px;
+  height: 240px;
+}
+
+.disc {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.stageAvatar {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+
+.recap {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  list-style: none;
+}
+
+.recapRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 8px 8px 16px;
+}
+
+.recapRow + .recapRow {
+  border-top: 1px solid var(--border);
+}
+
+.recapText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.recapLabel {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.recapValue {
+  font-weight: 700;
+}
+
+.edit {
+  flex: none;
+  min-height: var(--tap);
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--r-button);
+  background: none;
+  color: var(--accent);
+  font-weight: 700;
+  cursor: pointer;
+}

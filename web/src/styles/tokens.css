@@ -1,0 +1,35 @@
+/* Design system de Findly. Les composants n'utilisent que ces variables (via CSS Modules).
+   Règles : accent toujours en aplat (jamais de dégradé), aucun halo coloré, ombres sobres. */
+:root {
+  /* Couleurs */
+  --bg: #121110;
+  --surface: #1d1b19;
+  --surface-2: #2a2724;
+  --border: #34302c;
+  --accent: #ff5a1f; /* actions principales */
+  --accent-press: #e04a12;
+  --on-accent: #121110;
+  --success: #3ee0b0;
+  --danger: #ff4d6a;
+  --text: #f7f2ea;
+  --muted: #a39e96;
+
+  /* Avatars : couleur stockée en base (profiles.avatar_color), initiales toujours en --on-accent (#121110) */
+
+  /* Polices (Google Fonts, chargées dans index.html) */
+  --font-display: 'Bricolage Grotesque', system-ui, sans-serif; /* 700 / 800 : titres, logo */
+  --font-body: 'Manrope', system-ui, sans-serif; /* 500 / 600 / 700 : texte */
+
+  /* Rayons */
+  --r-card: 22px;
+  --r-button: 999px;
+
+  /* Ombre (unique, sobre) */
+  --shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+
+  /* Mise en page mobile d'abord */
+  --max-width: 480px;
+  --gutter: 20px;
+  --tap: 44px; /* zone tactile minimale */
+  --bottom-nav-height: 72px;
+}

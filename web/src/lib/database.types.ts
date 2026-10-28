@@ -1,0 +1,246 @@
+// Types de la base, écrits d'après supabase/migrations (schéma public uniquement).
+// Peut être regénéré automatiquement, depuis la racine du dépôt :
+//   supabase gen types typescript --db-url "<URI session pooler>" --schema public > web/src/lib/database.types.ts
+
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
+
+export type FriendshipStatus = 'pending' | 'accepted'
+export type SearchStatus = 'pending' | 'active' | 'refused' | 'cancelled' | 'ended' | 'expired'
+export type FriendRequestsFrom = 'pseudo' | 'lien' | 'personne'
+export type SessionMinutes = 5 | 15 | 30
+
+export type ProfileRow = {
+  id: string
+  display_name: string
+  friend_code: string
+  /** Une des 5 couleurs autorisées (contrainte en base), tirée au hasard à la création. */
+  avatar_color: string
+  /** Configuration du créateur d'avatar (objet JSON de 2 Ko max), null tant qu'il n'est pas utilisé. */
+  avatar_config: Json | null
+  /** false tant que l'écran /bienvenue n'est pas terminé. */
+  onboarded: boolean
+  /** Pseudo unique (3-20 caractères : a-z, 0-9, _), null avant l'onboarding. */
+  username: string | null
+  /** Bio facultative (150 caractères max), visible par les amis. */
+  bio: string | null
+  created_at: string
+  updated_at: string
+}
+
+/** Colonnes lisibles de friendships (found_count n'est accessible que via list_my_friends). */
+export type FriendshipRow = {
+  id: string
+  requester_id: string
+  addressee_id: string
+  status: FriendshipStatus
+  created_at: string
+  responded_at: string | null
+}
+
+export type SearchSessionRow = {
+  id: string
+  requester_id: string
+  target_id: string
+  status: SearchStatus
+  created_at: string
+  expires_at: string
+  accepted_at: string | null
+  ended_at: string | null
+  ended_by: string | null
+  /** Renseigné par mark_found (« on s'est retrouvés »). */
+  found_at: string | null
+}
+
+export type PushSubscriptionRow = {
+  id: string
+  user_id: string
+  endpoint: string
+  p256dh: string
+  auth: string
+  user_agent: string | null
+  created_at: string
+  last_used_at: string | null
+}
+
+export type UserSettingsRow = {
+  user_id: string
+  /** Mode fantôme actif si > maintenant ; 'infinity' = jusqu'à ce que je le coupe. */
+  ghost_until: string | null
+  default_allow_auto_search: boolean
+  friend_requests_from: FriendRequestsFrom
+  session_minutes: SessionMinutes
+  flash_enabled: boolean
+  sound_enabled: boolean
+  beeps_enabled: boolean
+  notify_friend_requests: boolean
+  notify_searches: boolean
+  notify_accepted: boolean
+  show_found_count: boolean
+  updated_at: string
+}
+
+export type UserSettingsUpdate = Partial<Omit<UserSettingsRow, 'user_id' | 'updated_at'>>
+
+/** Ligne renvoyée par list_my_friends(). */
+export type MyFriendRow = {
+  friendship_id: string
+  friend_id: string
+  display_name: string
+  username: string | null
+  bio: string | null
+  avatar_color: string
+  avatar_config: Json | null
+  onboarded: boolean
+  /** null si l'ami a masqué son compteur (show_found_count = false). */
+  found_count: number | null
+  /** Mon réglage : cet ami peut me chercher sans demander. */
+  allow_auto_search: boolean
+}
+
+/** Profil minimal renvoyé par find_profile_by_username(). */
+export type PublicProfileRow = Pick<ProfileRow, 'id' | 'display_name' | 'username' | 'avatar_color' | 'avatar_config'>
+
+/** Réponse de send_friend_request() : jamais d'erreur levée, pour compter chaque tentative. */
+export type SendFriendRequestResult =
+  | { result: 'sent' | 'already_sent' | 'already_friends' | 'accepted'; friendship_id: string }
+  | { error: 'user_not_found' | 'cannot_add_self' | 'unavailable' }
+
+// Les écritures passent par les fonctions RPC, sauf : profil (display_name, avatar_config,
+// bio) et réglages (user_settings), modifiables par leur propriétaire. onboarded ne passe
+// à true que par complete_onboarding() (email confirmé + prénom + pseudo + avatar).
+export type Database = {
+  public: {
+    Tables: {
+      profiles: {
+        Row: ProfileRow
+        Insert: never
+        Update: { display_name?: string; avatar_config?: Json | null; bio?: string | null }
+        Relationships: []
+      }
+      friendships: {
+        Row: FriendshipRow
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+      search_sessions: {
+        Row: SearchSessionRow
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+      push_subscriptions: {
+        Row: PushSubscriptionRow
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+      user_settings: {
+        Row: UserSettingsRow
+        Insert: never
+        Update: UserSettingsUpdate
+        Relationships: []
+      }
+      friend_settings: {
+        Row: { user_id: string; friend_id: string; allow_auto_search: boolean; updated_at: string }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+      blocks: {
+        Row: { blocker_id: string; blocked_id: string; created_at: string }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+    }
+    Views: Record<never, never>
+    Functions: {
+      find_profile_by_username: {
+        Args: { p_username: string }
+        Returns: PublicProfileRow[]
+      }
+      is_username_available: {
+        Args: { p_username: string }
+        Returns: boolean
+      }
+      complete_onboarding: {
+        Args: { p_display_name: string; p_username: string; p_bio?: string | null }
+        Returns: ProfileRow
+      }
+      create_friend_invite: {
+        Args: never
+        Returns: string
+      }
+      send_friend_request: {
+        Args: { p_username: string; p_invite_token?: string | null }
+        Returns: SendFriendRequestResult
+      }
+      accept_friend_request: {
+        Args: { p_friendship_id: string; p_allow_auto_search?: boolean | null }
+        Returns: undefined
+      }
+      decline_friend_request: {
+        Args: { p_friendship_id: string }
+        Returns: undefined
+      }
+      remove_friend: {
+        Args: { p_friend_id: string }
+        Returns: undefined
+      }
+      block_user: {
+        Args: { p_user_id: string }
+        Returns: undefined
+      }
+      unblock_user: {
+        Args: { p_user_id: string }
+        Returns: undefined
+      }
+      set_friend_auto_search: {
+        Args: { p_friend_id: string; p_allow: boolean }
+        Returns: undefined
+      }
+      list_my_friends: {
+        Args: never
+        Returns: MyFriendRow[]
+      }
+      create_search: {
+        Args: { p_target_id: string }
+        Returns: SearchSessionRow
+      }
+      accept_search: {
+        Args: { p_session_id: string }
+        Returns: SearchSessionRow
+      }
+      refuse_search: {
+        Args: { p_session_id: string }
+        Returns: SearchSessionRow
+      }
+      end_search: {
+        Args: { p_session_id: string }
+        Returns: SearchSessionRow
+      }
+      mark_found: {
+        Args: { p_session_id: string }
+        Returns: SearchSessionRow
+      }
+      register_push_subscription: {
+        Args: { p_endpoint: string; p_p256dh: string; p_auth: string; p_user_agent?: string | null }
+        Returns: undefined
+      }
+      unregister_push_subscription: {
+        Args: { p_endpoint: string }
+        Returns: undefined
+      }
+      delete_my_account: {
+        Args: never
+        Returns: undefined
+      }
+    }
+    Enums: {
+      friendship_status: FriendshipStatus
+      search_status: SearchStatus
+    }
+    CompositeTypes: Record<never, never>
+  }
+}

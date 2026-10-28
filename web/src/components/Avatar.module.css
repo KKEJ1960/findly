@@ -1,0 +1,46 @@
+.avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  color: var(--on-accent);
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  user-select: none;
+  overflow: hidden;
+}
+
+/* Avatar du créateur : le buste remplit le bas du cercle. */
+.image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 30%;
+  transform: scale(1.12) translateY(4%);
+}
+
+.xl {
+  width: 96px;
+  height: 96px;
+  font-size: 32px;
+}
+
+.sm {
+  width: 40px;
+  height: 40px;
+  font-size: 15px;
+}
+
+.md {
+  width: 56px;
+  height: 56px;
+  font-size: 19px;
+}
+
+.lg {
+  width: 64px;
+  height: 64px;
+  font-size: 22px;
+}

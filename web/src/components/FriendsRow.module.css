@@ -1,0 +1,111 @@
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--gutter);
+}
+
+.title {
+  font-size: 20px;
+}
+
+.seeAll {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding: 0 4px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+/* Rangée scrollable horizontalement, de bord à bord. */
+.row {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 4px var(--gutter) 8px;
+  overflow-x: auto;
+  list-style: none;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+
+.row::-webkit-scrollbar {
+  display: none;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 76px;
+  min-height: var(--tap);
+  padding: 6px 0;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  color: var(--text);
+  text-decoration: none;
+  cursor: pointer;
+  scroll-snap-align: start;
+}
+
+.item:active {
+  background: var(--surface);
+}
+
+.name {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meta {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.addCircle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border: 1.5px dashed var(--border);
+  border-radius: 50%;
+  color: var(--muted);
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin: 0 var(--gutter);
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  text-align: center;
+}
+
+.emptyImage {
+  width: 160px;
+  height: auto;
+}
+
+.emptyText {
+  font-weight: 700;
+}

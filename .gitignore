@@ -1,0 +1,41 @@
+# =============================================================================
+# Findly — fichiers JAMAIS commités. Contrôlé aussi par le hook pre-commit
+# (scripts/check-secrets.mjs) : un oubli ici reste bloqué au moment du commit.
+# =============================================================================
+
+# --- Fichiers d'environnement (sauf les modèles .env.example) ---
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!**/.env.example
+
+# --- Secrets et clés ---
+.secrets.local
+*.secrets*
+*.pem
+*.key
+*.p12
+*.pfx
+service-account*.json
+
+# --- Supabase local ---
+supabase/.temp/
+supabase/.branches/
+supabase/.env
+
+# --- Dépendances et builds ---
+node_modules/
+dist/
+dev-dist/
+.vercel/
+coverage/
+
+# --- Système et éditeurs ---
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+.idea/
+# .vscode/ et .cursor/ restent suivis : réglages et règles utiles au projet.

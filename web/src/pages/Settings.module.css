@@ -1,0 +1,105 @@
+/* Retour discret d'enregistrement, en haut de l'écran. */
+.status {
+  min-height: 20px;
+  margin: 0;
+  padding: 0 var(--gutter);
+  color: var(--success);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: right;
+}
+
+.statusError {
+  color: var(--danger);
+}
+
+/* Mode fantôme : en premier, bien visible. */
+.ghost {
+  margin: 0 -16px;
+  padding: 0 16px;
+  border-radius: var(--r-card) var(--r-card) 0 0;
+}
+
+.ghostOn {
+  background: var(--surface-2);
+}
+
+.linkRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 56px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  padding-top: 12px;
+}
+
+.radios {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 0;
+}
+
+.radio {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 56px;
+  padding: 10px 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.radioDot {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border: 2px solid var(--border);
+  border-radius: 50%;
+}
+
+.radio[aria-checked='true'] .radioDot {
+  border: 7px solid var(--accent);
+}
+
+.radioLabel {
+  display: block;
+  font-weight: 700;
+}
+
+.radioHint {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.guarantees {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  background: var(--surface-2);
+}
+
+.guaranteesTitle {
+  margin-bottom: 8px;
+  font-size: 17px;
+}
+
+.guarantees ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: 14px;
+}
