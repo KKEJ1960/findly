@@ -15,7 +15,7 @@ export default defineConfig({
       // (un rechargement couperait un partage de position en cours).
       registerType: 'prompt',
       injectRegister: 'auto',
-      includeAssets: ['apple-touch-icon-180x180.png'],
+      includeAssets: ['apple-touch-icon-180x180.png', 'favicon-64x64.png'],
       manifest: {
         name: 'Findly',
         short_name: 'Findly',
@@ -29,7 +29,7 @@ export default defineConfig({
         icons: [
           { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
           { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },
-          { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: 'maskable-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       injectManifest: {
