@@ -56,7 +56,9 @@ self.addEventListener('push', (event) => {
 // notification ; la décision se prend dans l'app, jamais en arrière-plan.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const url = new URL((event.notification.data as { url?: string } | null)?.url ?? '/', self.location.origin).href
+  // Chemin relatif complété par l'adresse de l'app (localhost, Vercel…) ; jamais un autre site.
+  const target = new URL((event.notification.data as { url?: string } | null)?.url ?? '/', self.location.origin)
+  const url = target.origin === self.location.origin ? target.href : self.location.origin + '/'
 
   event.waitUntil(
     (async () => {
