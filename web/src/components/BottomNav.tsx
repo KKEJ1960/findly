@@ -1,6 +1,5 @@
 import { NavLink } from 'react-router'
 import { useFriendRequestCount } from '../hooks/useFriendRequestCount'
-import { useSession } from '../session/useSession'
 import styles from './BottomNav.module.css'
 import { FriendsIcon, HomeIcon, PlusIcon, ProfileIcon } from './icons'
 
@@ -8,8 +7,7 @@ const tabClass = ({ isActive }: { isActive: boolean }) => `${styles.tab} ${isAct
 
 /** Barre de navigation flottante en bas de l'écran. */
 export function BottomNav() {
-  const session = useSession()
-  const requestCount = useFriendRequestCount(session.user?.id ?? null)
+  const requestCount = useFriendRequestCount()
 
   return (
     <nav className={styles.nav} aria-label="Navigation principale">

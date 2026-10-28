@@ -205,25 +205,6 @@ export async function getOpenSearch(userId: string): Promise<OpenSearch | null> 
 }
 
 // -----------------------------------------------------------------------------
-// Temps réel (postgres_changes, filtré par la RLS)
-// -----------------------------------------------------------------------------
-
-/**
- * Appelle `onChange` à chaque changement de mes recherches (reçues ou envoyées)
- * et de mes amitiés. Renvoie la fonction de désabonnement.
- */
-export function subscribeToMyActivity(userId: string, onChange: () => void): () => void {
-  const channel = supabase
-    .channel(`activity:${userId}`)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'search_sessions', filter: `target_id=eq.${userId}` }, onChange)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'search_sessions', filter: `requester_id=eq.${userId}` }, onChange)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'friendships', filter: `requester_id=eq.${userId}` }, onChange)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'friendships', filter: `addressee_id=eq.${userId}` }, onChange)
-    .subscribe()
-  return () => void supabase.removeChannel(channel)
-}
-
-// -----------------------------------------------------------------------------
 // Amis
 // -----------------------------------------------------------------------------
 

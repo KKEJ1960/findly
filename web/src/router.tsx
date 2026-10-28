@@ -1,4 +1,5 @@
 import { createBrowserRouter, Navigate } from 'react-router'
+import { RouteError } from './components/RouteError'
 import { TabLayout } from './layouts/TabLayout'
 import { CreditsPage, FriendSettingsPage, ProfileAvatarPage, SettingsPage } from './lazyPages'
 import AddFriend from './pages/AddFriend'
@@ -21,6 +22,8 @@ import { OnboardingGate } from './session/OnboardingGate'
 export const router = createBrowserRouter([
   {
     element: <OnboardingGate />,
+    // Écran d'erreur Findly pour toute erreur de rendu (coupe aussi les partages de position).
+    errorElement: <RouteError />,
     children: [
       {
         element: <TabLayout />,

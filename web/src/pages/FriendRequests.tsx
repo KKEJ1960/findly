@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Avatar } from '../components/Avatar'
 import { PageHeader } from '../components/PageHeader'
-import { notifyFriendRequestsChanged } from '../hooks/useFriendRequestCount'
 import { useMySettings } from '../hooks/useMySettings'
 import {
   acceptFriendRequest,
@@ -10,7 +9,7 @@ import {
   type IncomingFriendRequest,
 } from '../lib/api'
 import { firstName } from '../lib/people'
-import { supabase } from '../lib/supabase'
+import { useRealtime } from '../realtime/useRealtime'
 import { useSession } from '../session/useSession'
 import ui from './ui.module.css'
 
@@ -19,6 +18,7 @@ export default function FriendRequests() {
   const session = useSession()
   const userId = session.user?.id ?? null
   const { settings } = useMySettings(userId)
+  const { friendshipsVersion, refreshFriendRequests } = useRealtime()
   const [requests, setRequests] = useState<IncomingFriendRequest[] | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -32,21 +32,14 @@ export default function FriendRequests() {
     }
   }, [userId])
 
+  // Rechargement quand RealtimeProvider signale un changement d'amitié (aucun canal ici).
   useEffect(() => {
-    if (!userId) return
-    void reload()
-    const channel = supabase
-      .channel(`friend-requests-page:${userId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'friendships', filter: `addressee_id=eq.${userId}` }, () =>
-        void reload(),
-      )
-      .subscribe()
-    return () => void supabase.removeChannel(channel)
-  }, [userId, reload])
+    if (userId) void reload()
+  }, [userId, reload, friendshipsVersion])
 
   const done = (friendshipId: string) => {
     setRequests((prev) => prev?.filter((r) => r.friendshipId !== friendshipId) ?? null)
-    notifyFriendRequestsChanged()
+    refreshFriendRequests()
   }
 
   return (

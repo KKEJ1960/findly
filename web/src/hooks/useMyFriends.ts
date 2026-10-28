@@ -1,10 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
-import { listMyFriends, subscribeToMyActivity, type Friend } from '../lib/api'
+import { listMyFriends, type Friend } from '../lib/api'
+import { useRealtime } from '../realtime/useRealtime'
 
-/** Mes potes, rechargés en temps réel (amitiés et recherches). `friends` vaut null pendant le chargement. */
+/**
+ * Mes potes, rechargés quand RealtimeProvider signale un changement d'amitié
+ * (aucun canal ouvert ici). `friends` vaut null pendant le chargement.
+ */
 export function useMyFriends(userId: string | null) {
   const [friends, setFriends] = useState<Friend[] | null>(null)
   const [error, setError] = useState<Error | null>(null)
+  const { friendshipsVersion } = useRealtime()
 
   const reload = useCallback(async () => {
     try {
@@ -17,10 +22,8 @@ export function useMyFriends(userId: string | null) {
   }, [])
 
   useEffect(() => {
-    if (!userId) return
-    void reload()
-    return subscribeToMyActivity(userId, () => void reload())
-  }, [userId, reload])
+    if (userId) void reload()
+  }, [userId, reload, friendshipsVersion])
 
   return { friends, error, reload }
 }

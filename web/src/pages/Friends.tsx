@@ -20,7 +20,7 @@ export default function Friends() {
   const session = useSession()
   const userId = session.user?.id ?? null
   const { friends, error, reload } = useMyFriends(userId)
-  const requestCount = useFriendRequestCount(userId)
+  const requestCount = useFriendRequestCount()
   const navigate = useNavigate()
   const [menuFor, setMenuFor] = useState<Friend | null>(null)
   const [message, setMessage] = useState<string | null>(null)
