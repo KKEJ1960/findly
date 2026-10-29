@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { PageHeader } from '../components/PageHeader'
+import { PushSettings } from '../components/PushSettings'
 import { Switch } from '../components/Switch'
 import { ghostActive, useMySettings, type SaveStatus } from '../hooks/useMySettings'
 import type { FriendRequestsFrom, SessionMinutes } from '../lib/database.types'
@@ -189,6 +190,7 @@ export default function Settings() {
         </Section>
 
         <Section title="Notifications">
+          <PushSettings />
           <Switch
             label="Demandes d’ami"
             checked={settings.notify_friend_requests}

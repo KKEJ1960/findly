@@ -1,5 +1,6 @@
 import { Navigate, Outlet, useLocation } from 'react-router'
 import { IncomingSearchBanner } from '../components/IncomingSearchBanner'
+import { InstallBanner } from '../components/InstallBanner'
 import { ONBOARDING_ENABLED } from '../config'
 import { useSession } from './useSession'
 
@@ -37,6 +38,7 @@ export function OnboardingGate() {
   }
   return (
     <>
+      {session.profile.onboarded && <InstallBanner />}
       {session.profile.onboarded && <IncomingSearchBanner />}
       <Outlet />
     </>

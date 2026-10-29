@@ -33,11 +33,11 @@ export default function ProfileAvatar() {
   const { user, profile, refreshProfile } = session
   const initial = sanitizeAvatarConfig(profile.avatar_config) ?? randomAvatarConfig()
 
-  const save = async (config: AvatarConfig) => {
+  const save = async (config: AvatarConfig, color?: string) => {
     setSaving(true)
     setError(null)
     try {
-      await updateAvatarConfig(user.id, config)
+      await updateAvatarConfig(user.id, config, color)
       await refreshProfile()
       navigate('/profil', { replace: true })
     } catch {
@@ -55,17 +55,22 @@ export default function ProfileAvatar() {
 
   return (
     <div className={`${ui.page} ${ui.fullHeight}`}>
-      <PageHeader title="Mon avatar" backTo="/profil" />
-      <div className={styles.restart}>
-        {resumeLabel && (
+      <PageHeader
+        title="Mon avatar"
+        backTo="/profil"
+        actions={
+          <button type="button" className={styles.restartButton} onClick={() => setConfirmOpen(true)}>
+            Recommencer
+          </button>
+        }
+      />
+      {resumeLabel && (
+        <div className={styles.restart}>
           <button type="button" className={ui.secondary} onClick={() => setGuidedOpen(true)}>
             {resumeLabel}
           </button>
-        )}
-        <button type="button" className={ui.secondary} onClick={() => setConfirmOpen(true)}>
-          Recommencer de zéro
-        </button>
-      </div>
+        </div>
+      )}
       {error && (
         <p className={ui.error} role="alert">
           {error}
@@ -76,7 +81,7 @@ export default function ProfileAvatar() {
         color={profile.avatar_color}
         saveLabel="Enregistrer"
         saving={saving}
-        onSave={(config) => void save(config)}
+        onSave={(config, color) => void save(config, color)}
         onCancel={() => navigate('/profil')}
       />
 

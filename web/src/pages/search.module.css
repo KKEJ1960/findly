@@ -360,3 +360,62 @@
 .steps b {
   color: var(--text);
 }
+
+/* Avertissement repliable (position approximative). */
+.warning {
+  padding: 10px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 14px;
+  color: var(--text);
+  font-size: 14px;
+}
+
+.warning summary {
+  color: var(--accent);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.warning p {
+  margin: 8px 0 0;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.warning b {
+  color: var(--text);
+}
+
+/* Prolongation (fin proche ou demande de l'autre). */
+.extension {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 14px;
+}
+
+.extensionActions {
+  display: flex;
+  gap: 8px;
+}
+
+.lastMeterChip {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 72px);
+  left: 50%;
+  z-index: 5;
+  min-height: var(--tap);
+  padding: 0 18px;
+  border: 0;
+  border-radius: var(--r-button);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 800;
+  box-shadow: var(--shadow);
+  transform: translateX(-50%);
+  cursor: pointer;
+}

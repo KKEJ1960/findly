@@ -97,15 +97,13 @@ export const EYEBROWS: Option[] = [
   { id: 'angry', label: 'Fins fâchés' },
 ]
 
+/** Bouches : seulement des expressions positives ou neutres (pas de cri, grimace, tristesse…). */
 export const MOUTHS: Option[] = [
   { id: 'smile', label: 'Sourire (dents)' },
-  { id: 'twinkle', label: 'Petit sourire' },
   { id: 'default', label: 'Sourire léger' },
+  { id: 'twinkle', label: 'Petit sourire' },
   { id: 'tongue', label: 'Langue tirée' },
   { id: 'serious', label: 'Sérieux' },
-  { id: 'concerned', label: 'Préoccupé' },
-  { id: 'disbelief', label: 'Incrédule' },
-  { id: 'sad', label: 'Triste' },
 ]
 
 /** Barbes et moustaches ; « none » = rien. */
@@ -198,6 +196,15 @@ export const FUN_COLORS: Swatch[] = [
   { hex: '#FF6FAE', label: 'Rose' },
   { hex: '#4F7CFF', label: 'Bleu' },
   { hex: '#8B5CF6', label: 'Violet' },
+]
+
+/** Fonds d'avatar (profiles.avatar_color) : les 5 couleurs autorisées en base. */
+export const AVATAR_BACKGROUNDS: Swatch[] = [
+  { hex: '#FF5A1F', label: 'Orange' },
+  { hex: '#3EE0B0', label: 'Menthe' },
+  { hex: '#F2C94C', label: 'Jaune' },
+  { hex: '#F7F2EA', label: 'Crème' },
+  { hex: '#8FB8FF', label: 'Bleu ciel' },
 ]
 
 export const CLOTHES_COLORS: Swatch[] = [
@@ -383,7 +390,7 @@ export const DEMO_AVATARS = {
 // Parcours guidé : base neutre et libellés des choix (récapitulatif)
 // -----------------------------------------------------------------------------
 
-/** Point de départ du parcours guidé : teint moyen, rasé, expression neutre, t-shirt uni gris. */
+/** Point de départ du parcours guidé : teint moyen, rasé, souriant, t-shirt uni gris. */
 export const NEUTRAL_AVATAR: AvatarConfig = {
   ...DEFAULT_AVATAR,
   skinColor: '#B16E4B',
@@ -391,7 +398,7 @@ export const NEUTRAL_AVATAR: AvatarConfig = {
   hairColor: '#2C1B18',
   eyes: 'default',
   eyebrows: 'defaultNatural',
-  mouth: 'serious',
+  mouth: 'smile',
   facialHair: 'none',
   facialHairColor: '#2C1B18',
   clothing: 'shirtCrewNeck',

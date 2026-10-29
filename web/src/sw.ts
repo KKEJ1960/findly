@@ -39,10 +39,16 @@ self.addEventListener('push', (event) => {
     payload = { body: event.data?.text() }
   }
 
-  // `actions` n'est pas dans les types TypeScript du DOM, mais Chrome/Android le gère.
-  const options: NotificationOptions & { actions?: PushPayload['actions'] } = {
+  // TOUJOURS afficher une notification, même si Findly est ouvert : iOS supprime
+  // l'abonnement d'un site qui reçoit des push « silencieux ».
+  // `tag` regroupe (une notification remplace la précédente de la même recherche) ;
+  // `renotify` fait quand même sonner le remplacement.
+  // `actions` et `renotify` ne sont pas dans les types TypeScript du DOM.
+  const options: NotificationOptions & { actions?: PushPayload['actions']; renotify?: boolean; timestamp?: number } = {
     body: payload.body,
     tag: payload.tag,
+    renotify: !!payload.tag,
+    timestamp: Date.now(),
     icon: '/pwa-192x192.png',
     badge: '/pwa-192x192.png',
     requireInteraction: payload.requireInteraction ?? false,
@@ -63,6 +69,12 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil(
     (async () => {
       const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      // Une fenêtre déjà sur la bonne page : on la met au premier plan. Sinon, une fenêtre de Findly.
+      const exact = windows.find((client) => client.url === url)
+      if (exact) {
+        await exact.focus()
+        return
+      }
       const existing = windows.find((client) => new URL(client.url).origin === self.location.origin)
       if (existing) {
         await existing.focus()

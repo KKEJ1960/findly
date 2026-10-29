@@ -1,0 +1,39 @@
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 0;
+}
+
+.text {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.link {
+  color: var(--accent);
+  font-weight: 800;
+}
+
+.denied {
+  padding: 12px 14px;
+  border: 1px solid var(--danger);
+  border-radius: 14px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.denied strong {
+  color: var(--danger);
+}
+
+.denied p {
+  margin: 6px 0 0;
+  color: var(--muted);
+}
+
+.denied b {
+  color: var(--text);
+}

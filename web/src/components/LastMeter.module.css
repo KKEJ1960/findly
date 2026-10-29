@@ -1,0 +1,139 @@
+.screen {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: calc(env(safe-area-inset-top) + 16px) var(--gutter) calc(env(safe-area-inset-bottom) + 16px);
+  overflow-y: auto;
+  background: var(--bg);
+  text-align: center;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  max-width: var(--max-width);
+}
+
+.title {
+  font-size: 26px;
+  letter-spacing: -0.02em;
+  text-align: left;
+}
+
+.close {
+  flex: none;
+  min-height: var(--tap);
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-button);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Flèche-boussole sur un cercle qui pulse au rythme des bips. */
+.radar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(68vw, 300px);
+  aspect-ratio: 1;
+  margin-top: 8px;
+}
+
+.pulse {
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--accent);
+  border-radius: 50%;
+  animation: kf-radar var(--period, 1000ms) ease-out infinite;
+}
+
+.arrow {
+  width: 62%;
+  fill: var(--accent);
+  transition: transform 200ms linear;
+}
+
+.compassHint {
+  max-width: 70%;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+@keyframes kf-radar {
+  from {
+    opacity: 0.9;
+    transform: scale(0.55);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse {
+    animation: none;
+    opacity: 0.4;
+  }
+  .arrow {
+    transition: none;
+  }
+}
+
+.distance {
+  font-family: var(--font-display);
+  font-size: clamp(64px, 22vw, 104px);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.foundPrompt {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-width: 340px;
+  padding: 14px;
+  border: 2px solid var(--accent);
+  border-radius: var(--r-card);
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 400px;
+  margin-top: auto;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.row > button {
+  padding: 8px 10px;
+  font-size: 14px;
+  line-height: 1.2;
+}

@@ -137,3 +137,13 @@ export function circlePolygon(center: LatLng, radius: number, steps = 48): [numb
   }
   return coords
 }
+
+/** Cap (0 = nord, 90 = est) pour aller de a vers b, en degrés. */
+export function bearingDegrees(a: LatLng, b: LatLng): number {
+  const φ1 = rad(a.lat)
+  const φ2 = rad(b.lat)
+  const Δλ = rad(b.lng - a.lng)
+  const y = Math.sin(Δλ) * Math.cos(φ2)
+  const x = Math.cos(φ1) * Math.sin(φ2) - Math.sin(φ1) * Math.cos(φ2) * Math.cos(Δλ)
+  return (deg(Math.atan2(y, x)) + 360) % 360
+}

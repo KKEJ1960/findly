@@ -243,6 +243,18 @@ async function signUp(name) {
   await rpc(client, "complete_onboarding", { p_display_name: `E2E ${name}`, p_username: usernames[name] });
 }
 
+// La base impose 30 s entre deux recherches d'une même personne vers le même ami :
+// on patiente si besoin (sans contourner la règle).
+async function createSearchWhenAllowed(client, targetId) {
+  for (let i = 0; i < 8; i++) {
+    const { data, error } = await client.rpc("create_search", { p_target_id: targetId });
+    if (!error) return data;
+    if (error.message !== "too_many_requests") throw new Error(`create_search : ${describeError(error)}`);
+    await new Promise((r) => setTimeout(r, 5000));
+  }
+  throw new Error("create_search : toujours refusée après 40 s");
+}
+
 const sendRequest = (client, username, token) =>
   rpc(client, "send_friend_request", { p_username: username, p_invite_token: token ?? null });
 const friendsOf = (client) => rpc(client, "list_my_friends");
@@ -567,7 +579,7 @@ await step(9, "Recherche automatique, retrouvailles et compteur", async (check) 
 });
 
 // =============================================================================
-await step(10, "Mode fantôme, durée de session de la cible (1 h max), accès aux itinéraires", async (check) => {
+await step(10, "Mode fantôme, durée (1 h max), itinéraires, prolongation", async (check) => {
   requireContext(ids.A, ids.C);
 
   await check("10a. C en mode fantôme → la recherche de A est refusée", async () => {
@@ -616,6 +628,60 @@ await step(10, "Mode fantôme, durée de session de la cible (1 h max), accès a
   await check("10g. session terminée → plus d'itinéraire", async () => {
     await rpc(A, "end_search", { p_session_id: ctx.baSession });
     return expectError(A.rpc("route_access", { p_session_id: ctx.baSession, p_consume: false }), "search_not_active");
+  });
+
+  // Prolongation (migration 13).
+  await check("10h. prolongation directe : A autorise E sans demander → +5 min tout de suite", async () => {
+    await settings("A", { session_minutes: 5 });
+    const s = await createSearchWhenAllowed(E, ids.A);
+    assert(s.status === "active", `statut ${s.status}`);
+    const before = Date.parse(s.expires_at);
+    const r = await rpc(E, "extend_session", { p_session_id: s.id });
+    const after = Date.parse(r.session.expires_at);
+    assert(r.status === "extended" && r.minutes === 5, JSON.stringify({ status: r.status, minutes: r.minutes }));
+    assert(Math.round((after - before) / 60_000) === 5 && r.session.extended_by === ids.E, "durée ou auteur incorrect");
+    await expectError(A.rpc("respond_extension", { p_session_id: s.id, p_accept: true }), "no_extension_request");
+    await rpc(A, "end_search", { p_session_id: s.id });
+    return `+${r.minutes} min, expire dans ${minutesUntil(r.session.expires_at).toFixed(1)} min`;
+  });
+
+  await check("10i. sans autorisation : A demande, B doit accepter ; un intrus ne peut rien", async () => {
+    await settings("B", { session_minutes: 5 });
+    const s = await createSearchWhenAllowed(A, ids.B);
+    await rpc(B, "accept_search", { p_session_id: s.id });
+    ctx.extSession = s.id;
+    const r1 = await rpc(A, "extend_session", { p_session_id: s.id });
+    const r2 = await rpc(A, "extend_session", { p_session_id: s.id });
+    assert(r1.status === "requested" && r2.status === "requested", `${r1.status} / ${r2.status}`);
+    assert(r1.session.extension_requested_by === ids.A, "demandeur non enregistré");
+    await expectError(A.rpc("respond_extension", { p_session_id: s.id, p_accept: true }), "no_extension_request");
+    await expectError(D.rpc("extend_session", { p_session_id: s.id }), "search_not_found");
+    return "demande en attente de B";
+  });
+
+  await check("10j. B accepte → +5 min ; B demande à son tour, A refuse → rien ne change", async () => {
+    requireContext(ctx.extSession);
+    const { data: row } = await A.from("search_sessions").select("expires_at").eq("id", ctx.extSession).single();
+    const before = minutesUntil(row.expires_at);
+    const accepted = await rpc(B, "respond_extension", { p_session_id: ctx.extSession, p_accept: true });
+    const gained = minutesUntil(accepted.expires_at) - before;
+    assert(Math.abs(gained - 5) < 0.2 && accepted.extended_minutes === 5 && accepted.extension_requested_by === null, `+${gained.toFixed(1)} min`);
+    const asked = await rpc(B, "extend_session", { p_session_id: ctx.extSession });
+    assert(asked.status === "requested", asked.status);
+    const refused = await rpc(A, "respond_extension", { p_session_id: ctx.extSession, p_accept: false });
+    assert(refused.expires_at === accepted.expires_at && refused.extension_requested_by === null, "refus mal appliqué");
+    return `+${gained.toFixed(1)} min puis refus`;
+  });
+
+  await check("10k. trop tôt (plus de 10 min restantes) → refusé ; session terminée → refusé", async () => {
+    requireContext(ctx.extSession);
+    await rpc(A, "extend_session", { p_session_id: ctx.extSession });
+    const r = await rpc(B, "respond_extension", { p_session_id: ctx.extSession, p_accept: true }); // ≈ 15 min restantes
+    assert(minutesUntil(r.expires_at) > 10 && r.extended_minutes === 10, `${minutesUntil(r.expires_at).toFixed(1)} min`);
+    await expectError(A.rpc("extend_session", { p_session_id: ctx.extSession }), "extension_too_early");
+    await settings("B", { session_minutes: 60 });
+    await rpc(A, "end_search", { p_session_id: ctx.extSession });
+    return expectError(A.rpc("extend_session", { p_session_id: ctx.extSession }), "search_not_active");
   });
 });
 
@@ -689,6 +755,32 @@ await step(13, "Notifications (logique de send-push/messages.ts)", async (check)
     assert(req.body === "Emma veut être ton pote" && req.url === "/amis/demandes", `${req.body} → ${req.url}`);
     assert(ok.body === "Rose a accepté ta demande" && ok.url === "/amis", `${ok.body} → ${ok.url}`);
     assert(!shouldSend(req, muted), "notify_friend_requests ignoré");
+  });
+  await check("13e. prolongation : demande → l'autre (Accepter / Refuser), acceptation → le demandeur", () => {
+    const active = session("active", { extended_minutes: 0, extension_requested_by: null, reminder_sent_at: null });
+    const [ask] = buildMessages({ type: "UPDATE", table: "search_sessions", record: { ...active, extension_requested_by: "a" }, old_record: active }, names);
+    assert(ask.recipientId === "b" && ask.title === "Emma veut prolonger" && ask.actions?.length === 2, `${ask.recipientId} ${ask.title}`);
+    const [ok] = buildMessages({
+      type: "UPDATE", table: "search_sessions",
+      record: { ...active, extended_minutes: 15, extended_by: "a", extension_requested_by: "a" },
+      old_record: { ...active, extension_requested_by: "a" },
+    }, names);
+    assert(ok.recipientId === "a" && ok.title === "Prolongation acceptée", `${ok.recipientId} ${ok.title}`);
+    return `« ${ask.title} » → ${ask.url}`;
+  });
+  await check("13f. prolongation directe : l'autre est TOUJOURS prévenu ; rappel 5 min aux deux", () => {
+    const active = session("active", { extended_minutes: 0, extension_requested_by: null, reminder_sent_at: null });
+    const direct = buildMessages({ type: "UPDATE", table: "search_sessions", record: { ...active, extended_minutes: 15, extended_by: "b" }, old_record: active }, names);
+    const toA = direct.find((m) => m.recipientId === "a");
+    assert(toA?.setting === "always" && toA.body.startsWith("Rose a prolongé"), toA?.body);
+    const reminders = buildMessages({ type: "UPDATE", table: "search_sessions", record: { ...active, reminder_sent_at: "x" }, old_record: active }, names);
+    assert(reminders.length === 2 && reminders.every((m) => m.title.startsWith("Plus que 5 min")), `${reminders.length} rappel(s)`);
+    assert(shouldSend(reminders[0], {}) && !shouldSend(reminders[0], muted), "rappel : réglage ignoré");
+    return `« ${reminders[0].title} »`;
+  });
+  await check("13g. notification de test : à moi seul, toujours envoyée", () => {
+    const [m] = buildMessages({ type: "TEST", table: "test", record: { user_id: "a" }, old_record: null }, names);
+    assert(m.recipientId === "a" && m.setting === "always" && m.url === "/parametres", JSON.stringify(m));
   });
   await check("13d. aucune notification pour un refus ni pour des retrouvailles", () => {
     const refused = buildMessages({ type: "UPDATE", table: "search_sessions", record: session("refused"), old_record: session("pending") }, names);

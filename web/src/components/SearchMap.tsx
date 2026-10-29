@@ -6,7 +6,7 @@ import { AttributionControl, LngLatBounds, Map as MapLibre, Marker, setWorkerUrl
 import type { FeatureCollection } from 'geojson'
 import { useEffect, useRef, useState } from 'react'
 import { renderAvatar, sanitizeAvatarConfig } from '../lib/avatar'
-import { circlePolygon, PRECISION_RADIUS, type LatLng, type Precision } from '../lib/geo'
+import { circlePolygon, type LatLng } from '../lib/geo'
 import { initials } from '../lib/people'
 import styles from './SearchMap.module.css'
 
@@ -28,8 +28,10 @@ export type MapPerson = {
   color: string
   config: unknown
   position: LatLng | null
-  /** Niveau de précision de cette position (zone floue autour si ≠ précis). */
-  precision?: Precision | null
+  /** Rayon d'incertitude à dessiner autour du marqueur (m) : niveau partagé et précision du GPS. */
+  radius?: number
+  /** Position en pause ou trop ancienne : marqueur grisé. */
+  dimmed?: boolean
 }
 
 type Props = {
@@ -101,9 +103,20 @@ export default function SearchMap({ me, peer, line, dashed = false, fitKey, bott
         if (!color) continue
         map.setPaintProperty(layer.id, layer.type === 'background' ? 'background-color' : 'fill-color', color)
       }
+      // Cercles de précision : orange pour l'ami, clair pour moi.
       map.addSource('zone', { type: 'geojson', data: EMPTY })
-      map.addLayer({ id: 'zone-fill', type: 'fill', source: 'zone', paint: { 'fill-color': ACCENT, 'fill-opacity': 0.12 } })
-      map.addLayer({ id: 'zone-line', type: 'line', source: 'zone', paint: { 'line-color': ACCENT, 'line-width': 1.5, 'line-opacity': 0.6 } })
+      map.addLayer({
+        id: 'zone-fill',
+        type: 'fill',
+        source: 'zone',
+        paint: { 'fill-color': ['get', 'color'], 'fill-opacity': ['case', ['get', 'me'], 0.08, 0.12] },
+      })
+      map.addLayer({
+        id: 'zone-line',
+        type: 'line',
+        source: 'zone',
+        paint: { 'line-color': ['get', 'color'], 'line-width': 1.5, 'line-opacity': 0.6 },
+      })
       map.addSource('route', { type: 'geojson', data: EMPTY })
       map.addLayer({
         id: 'route-casing',
@@ -147,30 +160,34 @@ export default function SearchMap({ me, peer, line, dashed = false, fitKey, bott
         continue
       }
       const lngLat: [number, number] = [person.position.lng, person.position.lat]
-      if (existing) existing.setLngLat(lngLat)
-      else markersRef.current[key] = new Marker({ element: markerElement(person, key === 'me') }).setLngLat(lngLat).addTo(map)
+      const marker = existing ?? new Marker({ element: markerElement(person, key === 'me') }).setLngLat(lngLat).addTo(map)
+      marker.setLngLat(lngLat)
+      marker.getElement().classList.toggle(styles.dimmed ?? 'dimmed', !!person.dimmed)
+      markersRef.current[key] = marker
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- recréés seulement si l'apparence change (meKey, peerKey)
-  }, [me.position?.lat, me.position?.lng, peer.position?.lat, peer.position?.lng, meKey, peerKey, ready])
+  }, [me.position?.lat, me.position?.lng, peer.position?.lat, peer.position?.lng, meKey, peerKey, ready, peer.dimmed])
 
-  // ------------------------------------------------------------------ Zone floue autour de l'ami
-  const peerLat = peer.position?.lat
-  const peerLng = peer.position?.lng
-  const peerPrecision = peer.precision
+  // ------------------------------------------------------------------ Cercles de précision
+  const zoneKey = [me, peer].map((p) => (p.position ? `${p.position.lat},${p.position.lng},${p.radius ?? 0}` : '-')).join('|')
   useEffect(() => {
     const source = mapRef.current?.getSource<GeoJSONSource>('zone')
     if (!ready || !source) return
-    const radius = peerPrecision ? PRECISION_RADIUS[peerPrecision] : 0
-    if (peerLat === undefined || peerLng === undefined || radius === 0) {
-      source.setData(EMPTY)
-      return
-    }
-    source.setData({
-      type: 'Feature',
-      properties: {},
-      geometry: { type: 'Polygon', coordinates: [circlePolygon({ lat: peerLat, lng: peerLng }, radius)] },
-    })
-  }, [ready, peerLat, peerLng, peerPrecision])
+    const features = (
+      [
+        [me, true],
+        [peer, false],
+      ] as const
+    )
+      .filter(([p]) => p.position && (p.radius ?? 0) >= 15)
+      .map(([p, isMe]) => ({
+        type: 'Feature' as const,
+        properties: { me: isMe, color: isMe ? '#f7f2ea' : ACCENT },
+        geometry: { type: 'Polygon' as const, coordinates: [circlePolygon(p.position!, p.radius!)] },
+      }))
+    source.setData({ type: 'FeatureCollection', features })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- zoneKey résume positions et rayons
+  }, [ready, zoneKey])
 
   // ------------------------------------------------------------------ Tracé
   useEffect(() => {

@@ -12,6 +12,8 @@
 // Messages (broadcast, jamais stockés) :
 //   position : position DÉJÀ arrondie par l'expéditeur selon le niveau de précision ;
 //   hello    : « je viens d'arriver » → l'autre renvoie sa dernière position ;
+//   paused   : « j'ai quitté l'écran » (veille, autre appli) → l'autre grise ma position ;
+//   signal   : dernier mètre, « flash » (écran qui clignote) ou « ring » (sonnerie) ;
 //   status_changed : envoyé par la base (trigger broadcast_search_status).
 // =============================================================================
 
@@ -22,9 +24,13 @@ export type SharedPosition = {
   lat: number
   lng: number
   precision: Precision
+  /** Précision du GPS de l'expéditeur, en mètres (arrondie à 10 m) ; absente au niveau Ville. */
+  accuracy?: number
   /** Longue distance : position unique, l'expéditeur a coupé son GPS. */
   once?: boolean
 }
+
+export type SignalKind = 'flash' | 'ring'
 
 type Sharing = { stop: () => void }
 
@@ -39,6 +45,8 @@ export function stopAllSharing(): void {
 type Handlers = {
   onPosition: (position: SharedPosition) => void
   onHello: () => void
+  onPaused: () => void
+  onSignal: (kind: SignalKind) => void
   /** Canal rejoint (ou rejoint à nouveau après une coupure). */
   onJoined: () => void
   /** Statut reçu en direct (« ended », « expired »…) ; le partage s'arrête de lui-même. */
@@ -57,7 +65,8 @@ function parsePosition(payload: unknown): SharedPosition | null {
   const p = payload as Partial<SharedPosition> | null
   if (!p || !isFiniteNumber(p.lat) || !isFiniteNumber(p.lng)) return null
   if (Math.abs(p.lat) > 90 || Math.abs(p.lng) > 180 || !PRECISIONS.has(String(p.precision))) return null
-  return { lat: p.lat, lng: p.lng, precision: p.precision as Precision, once: p.once === true }
+  const accuracy = isFiniteNumber(p.accuracy) && p.accuracy >= 0 ? Math.min(p.accuracy, 50_000) : undefined
+  return { lat: p.lat, lng: p.lng, precision: p.precision as Precision, accuracy, once: p.once === true }
 }
 
 export function joinSessionChannel(sessionId: string, handlers: Handlers) {
@@ -78,6 +87,13 @@ export function joinSessionChannel(sessionId: string, handlers: Handlers) {
     .on('broadcast', { event: 'hello' }, () => {
       if (!stopped) handlers.onHello()
     })
+    .on('broadcast', { event: 'paused' }, () => {
+      if (!stopped) handlers.onPaused()
+    })
+    .on('broadcast', { event: 'signal' }, ({ payload }) => {
+      const kind = (payload as { kind?: string } | null)?.kind
+      if (!stopped && (kind === 'flash' || kind === 'ring')) handlers.onSignal(kind)
+    })
     .on('broadcast', { event: 'status_changed' }, ({ payload }) => {
       const status = String((payload as { status?: string }).status ?? '')
       handlers.onStatus(status)
@@ -87,7 +103,7 @@ export function joinSessionChannel(sessionId: string, handlers: Handlers) {
     if (status === 'SUBSCRIBED' && !stopped) handlers.onJoined()
   })
 
-  const expiryTimer = setTimeout(stop, Math.max(0, new Date(handlers.expiresAt).getTime() - Date.now()))
+  let expiryTimer = setTimeout(stop, Math.max(0, new Date(handlers.expiresAt).getTime() - Date.now()))
 
   function stop() {
     if (stopped) return
@@ -108,6 +124,20 @@ export function joinSessionChannel(sessionId: string, handlers: Handlers) {
     sendHello() {
       if (stopped) return
       void channel.send({ type: 'broadcast', event: 'hello', payload: {} })
+    },
+    sendPaused() {
+      if (stopped) return
+      void channel.send({ type: 'broadcast', event: 'paused', payload: {} })
+    },
+    sendSignal(kind: SignalKind) {
+      if (stopped) return
+      void channel.send({ type: 'broadcast', event: 'signal', payload: { kind } })
+    },
+    /** Session prolongée : nouvelle échéance locale, sans quitter le canal. */
+    setExpiry(expiresAt: string) {
+      if (stopped) return
+      clearTimeout(expiryTimer)
+      expiryTimer = setTimeout(stop, Math.max(0, new Date(expiresAt).getTime() - Date.now()))
     },
     get stopped() {
       return stopped

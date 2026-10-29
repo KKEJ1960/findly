@@ -79,3 +79,10 @@
 .wrap :global(.maplibregl-ctrl-bottom-left) {
   bottom: var(--map-panel-height, 0px);
 }
+
+/* Position en pause ou trop ancienne. */
+.dimmed {
+  border-color: var(--muted);
+  filter: grayscale(1);
+  opacity: 0.55;
+}

@@ -1,0 +1,36 @@
+.panel {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 64px);
+  right: 8px;
+  z-index: 20;
+  max-width: 230px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: rgba(18, 17, 16, 0.88);
+  color: var(--text);
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 11px;
+  line-height: 1.35;
+  pointer-events: none;
+}
+
+.panel dl {
+  margin: 6px 0 0;
+}
+
+.panel div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.panel dt {
+  color: var(--muted);
+}
+
+.panel dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  text-align: right;
+}

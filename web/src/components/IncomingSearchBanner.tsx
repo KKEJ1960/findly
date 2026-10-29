@@ -6,35 +6,50 @@ import { Avatar } from './Avatar'
 import { CloseIcon } from './icons'
 import styles from './IncomingSearchBanner.module.css'
 
+/** La page affiche-t-elle déjà cette recherche ? */
+const onSearchPage = (pathname: string, id: string) => pathname === `/demande/${id}` || pathname === `/recherche/${id}`
+
 /**
- * Carte en haut de l'écran, en temps réel, quand un pote me cherche (application
- * ouverte). Cachée sur les écrans de cette même recherche.
+ * Bandeaux de recherche, en temps réel, sur toutes les pages :
+ * - recherche ACTIVE (retrouvée aussi au lancement) : bandeau fixe en haut « Reprendre » ;
+ * - demande reçue en attente : carte « {prénom} veut te retrouver ».
+ * Cachés sur les écrans de la recherche concernée.
  */
 export function IncomingSearchBanner() {
-  const { incomingSearch } = useRealtime()
+  const { incomingSearch, activeSearch } = useRealtime()
   const { pathname } = useLocation()
   const [hiddenId, setHiddenId] = useState<string | null>(null)
 
-  if (!incomingSearch) return null
-  const { session, peer } = incomingSearch
-  if (hiddenId === session.id) return null
-  if (pathname === `/demande/${session.id}` || pathname === `/recherche/${session.id}`) return null
-
-  const name = firstName(peer.display_name)
-  const pending = session.status === 'pending'
-
   return (
-    <div className={styles.wrap} role="status" aria-live="polite">
-      <Link to={`/demande/${session.id}`} className={styles.card}>
-        <Avatar name={peer.display_name} color={peer.avatar_color} config={peer.avatar_config} onboarded={peer.onboarded} size="md" />
-        <span className={styles.text}>
-          <span className={styles.title}>{pending ? `${name} veut te retrouver` : `Tu es visible pour ${name}`}</span>
-          <span className={styles.subtitle}>{pending ? 'Touche pour répondre' : 'Touche pour voir ou arrêter'}</span>
-        </span>
-      </Link>
-      <button type="button" className={styles.close} onClick={() => setHiddenId(session.id)} aria-label="Masquer">
-        <CloseIcon size={18} />
-      </button>
-    </div>
+    <>
+      {activeSearch && !onSearchPage(pathname, activeSearch.session.id) && (
+        <Link to={`/recherche/${activeSearch.session.id}`} className={styles.active}>
+          <span className={styles.liveDot} aria-hidden="true" />
+          <span className={styles.activeText}>Recherche en cours avec {firstName(activeSearch.peer.display_name)}</span>
+          <span className={styles.resume}>Reprendre</span>
+        </Link>
+      )}
+
+      {incomingSearch && hiddenId !== incomingSearch.session.id && !onSearchPage(pathname, incomingSearch.session.id) && (
+        <div className={styles.wrap} role="status" aria-live="polite">
+          <Link to={`/demande/${incomingSearch.session.id}`} className={styles.card}>
+            <Avatar
+              name={incomingSearch.peer.display_name}
+              color={incomingSearch.peer.avatar_color}
+              config={incomingSearch.peer.avatar_config}
+              onboarded={incomingSearch.peer.onboarded}
+              size="md"
+            />
+            <span className={styles.text}>
+              <span className={styles.title}>{firstName(incomingSearch.peer.display_name)} veut te retrouver</span>
+              <span className={styles.subtitle}>Touche pour répondre</span>
+            </span>
+          </Link>
+          <button type="button" className={styles.close} onClick={() => setHiddenId(incomingSearch.session.id)} aria-label="Masquer">
+            <CloseIcon size={18} />
+          </button>
+        </div>
+      )}
+    </>
   )
 }

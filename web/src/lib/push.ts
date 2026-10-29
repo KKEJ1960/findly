@@ -56,3 +56,24 @@ export async function enablePushNotifications(): Promise<EnablePushResult> {
   await registerPushSubscription(subscription)
   return 'enabled'
 }
+
+/**
+ * Au lancement : si la permission est déjà accordée, (ré)abonne ce navigateur et
+ * réenregistre l'abonnement. iOS peut supprimer un abonnement : sans ce rattrapage,
+ * les notifications s'arrêteraient sans prévenir.
+ */
+export async function syncPushSubscription(): Promise<void> {
+  if (!pushSupported() || Notification.permission !== 'granted') return
+  try {
+    const registration = await navigator.serviceWorker.ready
+    const subscription =
+      (await registration.pushManager.getSubscription()) ??
+      (await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: base64UrlToUint8Array(getVapidPublicKey()),
+      }))
+    await registerPushSubscription(subscription)
+  } catch {
+    // Hors ligne ou refus du service push : nouvel essai au prochain lancement.
+  }
+}

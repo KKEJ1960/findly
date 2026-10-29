@@ -71,3 +71,58 @@
     animation: none;
   }
 }
+
+/* Recherche active : bandeau fixe en haut de toutes les pages (dans le flux, ne cache rien). */
+.active {
+  position: sticky;
+  top: 0;
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: calc(env(safe-area-inset-top) + 8px) var(--gutter) 8px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.liveDot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--on-accent);
+  animation: kf-blink 1.4s ease-in-out infinite;
+}
+
+.activeText {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.resume {
+  flex: none;
+  padding: 6px 12px;
+  border-radius: var(--r-button);
+  background: var(--on-accent);
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+@keyframes kf-blink {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .liveDot {
+    animation: none;
+  }
+}

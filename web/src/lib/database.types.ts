@@ -49,6 +49,14 @@ export type SearchSessionRow = {
   ended_by: string | null
   /** Renseigné par mark_found (« on s'est retrouvés »). */
   found_at: string | null
+  /** Minutes ajoutées par les prolongations (60 au plus chacune). */
+  extended_minutes: number
+  extended_by: string | null
+  /** Demande de prolongation en attente de l'autre (null : aucune). */
+  extension_requested_by: string | null
+  extension_requested_at: string | null
+  /** Rappel « plus que 5 min » envoyé. */
+  reminder_sent_at: string | null
 }
 
 export type PushSubscriptionRow = {
@@ -114,7 +122,7 @@ export type Database = {
       profiles: {
         Row: ProfileRow
         Insert: never
-        Update: { display_name?: string; avatar_config?: Json | null; bio?: string | null }
+        Update: { display_name?: string; avatar_config?: Json | null; avatar_color?: string; bio?: string | null }
         Relationships: []
       }
       friendships: {
@@ -223,6 +231,18 @@ export type Database = {
       mark_found: {
         Args: { p_session_id: string }
         Returns: SearchSessionRow
+      }
+      extend_session: {
+        Args: { p_session_id: string }
+        Returns: { status: 'extended' | 'requested'; minutes: number; session: SearchSessionRow }
+      }
+      respond_extension: {
+        Args: { p_session_id: string; p_accept: boolean }
+        Returns: SearchSessionRow
+      }
+      send_test_notification: {
+        Args: never
+        Returns: undefined
       }
       /** Réservée à l'Edge Function « route » (participant d’une session active, 60 calculs / h). */
       route_access: {

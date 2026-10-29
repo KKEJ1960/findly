@@ -16,6 +16,10 @@ export interface SearchSession {
   expires_at: string;
   ended_by: string | null;
   found_at?: string | null;
+  extended_minutes?: number;
+  extended_by?: string | null;
+  extension_requested_by?: string | null;
+  reminder_sent_at?: string | null;
 }
 
 export interface Friendship {
@@ -27,7 +31,8 @@ export interface Friendship {
 
 export type WebhookPayload =
   | { type: "INSERT" | "UPDATE"; table: "search_sessions"; record: SearchSession; old_record: SearchSession | null }
-  | { type: "INSERT" | "UPDATE"; table: "friendships"; record: Friendship; old_record: Friendship | null };
+  | { type: "INSERT" | "UPDATE"; table: "friendships"; record: Friendship; old_record: Friendship | null }
+  | { type: "TEST"; table: "test"; record: { user_id: string }; old_record: null };
 
 /** Réglage qui autorise (ou non) une notification ; `always` : garde-fou, toujours envoyée. */
 export type NotifySetting = "notify_friend_requests" | "notify_searches" | "notify_accepted" | "always";
@@ -55,6 +60,7 @@ export function firstName(displayName: string | undefined, fallback: string): st
 
 /** Les ids dont on a besoin du prénom pour construire les messages. */
 export function peopleInvolved(payload: WebhookPayload): string[] {
+  if (payload.table === "test") return [payload.record.user_id];
   return payload.table === "search_sessions"
     ? [payload.record.requester_id, payload.record.target_id]
     : [payload.record.requester_id, payload.record.addressee_id];
@@ -116,7 +122,8 @@ function searchMessages(
     return [];
   }
 
-  if (!old || old.status === s.status) return [];
+  if (!old) return [];
+  if (old.status === s.status) return s.status === "active" ? sessionEventMessages(s, old, names, tag, data) : [];
   const base = { tag, url: `/recherche/${s.id}`, data };
 
   switch (s.status) {
@@ -190,6 +197,71 @@ function searchMessages(
   }
 }
 
+/**
+ * Pendant une recherche active (statut inchangé) : demande de prolongation,
+ * prolongation accordée, rappel 5 min avant la fin.
+ */
+function sessionEventMessages(
+  s: SearchSession,
+  old: SearchSession,
+  names: Map<string, string>,
+  tag: string,
+  data: Record<string, string>,
+): PushMessage[] {
+  const name = (id: string | null | undefined) => firstName(names.get(id ?? ""), "Ton pote");
+  const other = (id: string) => (id === s.requester_id ? s.target_id : s.requester_id);
+  const url = `/recherche/${s.id}?prolonger=1`;
+  const added = (s.extended_minutes ?? 0) - (old.extended_minutes ?? 0);
+
+  if (added > 0) {
+    if (old.extension_requested_by) {
+      // Demande acceptée : on prévient celui qui avait demandé.
+      return [{
+        recipientId: old.extension_requested_by,
+        setting: "notify_accepted",
+        title: "Prolongation acceptée",
+        body: `${name(other(old.extension_requested_by))} partage sa position ${added} min de plus.`,
+        tag, url: `/recherche/${s.id}`, ttl: 10 * 60, urgency: "high", data,
+      }];
+    }
+    // Prolongation directe (autorisation « sans demander ») : l'autre est TOUJOURS prévenu.
+    const by = s.extended_by ?? s.requester_id;
+    return [s.requester_id, s.target_id].map((recipientId) => ({
+      recipientId,
+      setting: "always" as const,
+      title: "Recherche prolongée",
+      body: recipientId === by ? `Ta recherche continue ${added} min de plus.` : `${name(by)} a prolongé la recherche de ${added} min. Tu peux arrêter à tout moment.`,
+      tag, url: `/recherche/${s.id}`, ttl: 10 * 60, urgency: "high" as const, data,
+    }));
+  }
+
+  if (s.extension_requested_by && s.extension_requested_by !== old.extension_requested_by) {
+    return [{
+      recipientId: other(s.extension_requested_by),
+      setting: "notify_searches",
+      title: `${name(s.extension_requested_by)} veut prolonger`,
+      body: "Continuer à partager vos positions ?",
+      tag, url, ttl: 10 * 60, urgency: "high", requireInteraction: true,
+      actions: [
+        { action: "accept", title: "Accepter" },
+        { action: "refuse", title: "Refuser" },
+      ],
+      data,
+    }];
+  }
+
+  if (!old.reminder_sent_at && s.reminder_sent_at) {
+    return [s.requester_id, s.target_id].map((recipientId) => ({
+      recipientId,
+      setting: "notify_searches" as const,
+      title: `Plus que 5 min avec ${name(other(recipientId))}`,
+      body: "Touche pour prolonger la recherche.",
+      tag, url, ttl: 5 * 60, urgency: "high" as const, data,
+    }));
+  }
+  return [];
+}
+
 function friendshipMessages(
   type: "INSERT" | "UPDATE",
   f: Friendship,
@@ -232,6 +304,19 @@ function friendshipMessages(
 
 /** Messages à envoyer pour un événement de la base (avant filtrage par les réglages). */
 export function buildMessages(payload: WebhookPayload, names: Map<string, string>): PushMessage[] {
+  if (payload.table === "test") {
+    return [{
+      recipientId: payload.record.user_id,
+      setting: "always",
+      title: "Notification de test",
+      body: "Si tu lis ceci, les notifications de Findly marchent sur cet appareil.",
+      tag: `test-${Date.now()}`,
+      url: "/parametres",
+      ttl: 10 * 60,
+      urgency: "high",
+      data: { type: "test" },
+    }];
+  }
   return payload.table === "search_sessions"
     ? searchMessages(payload.type, payload.record, payload.old_record, names)
     : friendshipMessages(payload.type, payload.record, payload.old_record, names);

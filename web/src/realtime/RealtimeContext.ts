@@ -10,8 +10,10 @@ export type RealtimeValue = {
   friendRequestCount: number
   /** À appeler après avoir accepté ou refusé une demande (un refus ne déclenche aucun événement). */
   refreshFriendRequests: () => void
-  /** Recherche où l'on me cherche : en attente de ma réponse, ou active. null sinon. */
+  /** Demande de recherche reçue, en attente de ma réponse. null sinon. */
   incomingSearch: SearchDetails | null
+  /** Recherche active (dans un sens ou dans l'autre), retrouvée au lancement. null sinon. */
+  activeSearch: SearchDetails | null
 }
 
 export const RealtimeContext = createContext<RealtimeValue | null>(null)

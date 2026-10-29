@@ -1,0 +1,59 @@
+/* Plein écran de couleur vive qui clignote (orange / crème). */
+.flash {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: var(--accent);
+  animation: kf-flash 0.5s steps(1) infinite;
+  cursor: pointer;
+}
+
+.flashText {
+  padding: 0 var(--gutter);
+  color: #121110;
+  font-family: var(--font-display);
+  font-size: clamp(32px, 10vw, 56px);
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+@keyframes kf-flash {
+  50% {
+    background: #fff3ea;
+  }
+}
+
+/* Animations réduites : pas de clignotement, couleur fixe. */
+@media (prefers-reduced-motion: reduce) {
+  .flash {
+    animation: none;
+  }
+}
+
+.ring {
+  position: fixed;
+  left: var(--gutter);
+  right: var(--gutter);
+  bottom: calc(env(safe-area-inset-bottom) + 24px);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border: 2px solid var(--accent);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 700;
+  text-align: left;
+  box-shadow: var(--shadow);
+  cursor: pointer;
+}
+
+.ringIcon {
+  font-size: 28px;
+}

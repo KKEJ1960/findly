@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { Avatar } from '../components/Avatar'
+import { SignalOverlay } from '../components/SignalOverlay'
 import { PageSkeleton } from '../components/PageSkeleton'
 import { useLiveSearch } from '../hooks/useLiveSearch'
 import { useMySettings } from '../hooks/useMySettings'
@@ -9,6 +10,7 @@ import { isLive, useSearchDetails } from '../hooks/useSearchDetails'
 import { acceptSearch, ApiError, blockUser, endSearch, refuseSearch } from '../lib/api'
 import { formatCountdown, PRECISION_LABEL } from '../lib/geo'
 import { firstName } from '../lib/people'
+import { unlockAudio } from '../lib/sound'
 import { useSession } from '../session/useSession'
 import styles from './search.module.css'
 import ui from './ui.module.css'
@@ -94,20 +96,42 @@ export default function Request() {
     return (
       <main className={styles.screen}>
         {avatar}
+        <SignalOverlay
+          signal={sharing.signal}
+          name={name}
+          flashEnabled={settings?.flash_enabled ?? true}
+          soundEnabled={settings?.sound_enabled ?? true}
+        />
         <h1 className={styles.title}>Tu es visible pour {name}</h1>
         <p className={styles.countdown} aria-label="Temps restant">
           {formatCountdown(remaining)}
         </p>
         <p className={styles.text}>
-          {sharing.gps === 'denied'
-            ? 'Ta position est bloquée : autorise-la pour être visible.'
-            : sharing.sharedPrecision
-              ? `Position partagée : ${PRECISION_LABEL[sharing.sharedPrecision]}`
-              : 'Recherche de ta position…'}
+          {sharing.gps === 'idle'
+            ? `${name} ne te voit pas encore : partage ta position.`
+            : sharing.gps === 'denied'
+              ? 'Ta position est bloquée : ouvre la carte pour voir comment l’autoriser.'
+              : sharing.gps === 'unavailable'
+                ? 'On n’arrive pas à te localiser. Nouvel essai automatique…'
+                : sharing.sharedPrecision
+                  ? `Position partagée : ${PRECISION_LABEL[sharing.sharedPrecision]}`
+                  : 'Recherche de ta position…'}
         </p>
         {errorBlock}
         <div className={styles.actions}>
-          <Link to={`/recherche/${details.session.id}`} className={`${ui.primary} ${ui.full}`}>
+          {(sharing.gps === 'idle' || sharing.gps === 'unavailable') && (
+            <button
+              type="button"
+              className={`${ui.primary} ${ui.full}`}
+              onClick={() => {
+                unlockAudio()
+                sharing.start()
+              }}
+            >
+              {sharing.gps === 'idle' ? 'Partager ma position' : 'Réessayer maintenant'}
+            </button>
+          )}
+          <Link to={`/recherche/${details.session.id}`} className={`${sharing.gps === 'ok' ? ui.primary : ui.secondary} ${ui.full}`}>
             Voir la carte
           </Link>
           <button

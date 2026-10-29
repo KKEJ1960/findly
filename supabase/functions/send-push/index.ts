@@ -148,7 +148,7 @@ Deno.serve(async (req) => {
   } catch {
     return new Response("Bad Request", { status: 400 });
   }
-  if (payload.table !== "search_sessions" && payload.table !== "friendships") {
+  if (payload.table !== "search_sessions" && payload.table !== "friendships" && payload.table !== "test") {
     return Response.json({ messages: 0, delivered: 0 });
   }
 

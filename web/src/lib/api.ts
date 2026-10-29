@@ -11,7 +11,7 @@ import type {
   UserSettingsRow,
   UserSettingsUpdate,
 } from './database.types'
-import { sanitizeAvatarConfig } from './avatar'
+import { AVATAR_BACKGROUNDS, sanitizeAvatarConfig } from './avatar'
 import { supabase } from './supabase'
 
 /** Un pote (amitié acceptée), tel que renvoyé par list_my_friends(). */
@@ -61,6 +61,8 @@ export type ApiErrorCode =
   | 'search_not_pending'
   | 'search_expired'
   | 'search_already_closed'
+  | 'extension_too_early'
+  | 'no_extension_request'
   | 'invalid_display_name'
   | 'invalid_username'
   | 'username_taken'
@@ -85,6 +87,8 @@ const API_ERROR_CODES: ReadonlySet<string> = new Set<ApiErrorCode>([
   'search_not_pending',
   'search_expired',
   'search_already_closed',
+  'extension_too_early',
+  'no_extension_request',
   'invalid_display_name',
   'invalid_username',
   'username_taken',
@@ -234,19 +238,30 @@ export async function getSearch(sessionId: string, userId: string): Promise<Sear
   return session ? withPeer(session, userId) : null
 }
 
-/**
- * La recherche qui me concerne en tant que personne cherchée et qui demande mon
- * attention : en attente de réponse, ou active (automatique ou acceptée). null sinon.
- */
+/** Demande de recherche reçue, en attente de ma réponse (la plus récente). null sinon. */
 export async function getIncomingSearch(userId: string): Promise<SearchDetails | null> {
   const sessions = unwrap(
     await supabase
       .from('search_sessions')
       .select('*')
       .eq('target_id', userId)
-      .in('status', ['pending', 'active'])
+      .eq('status', 'pending')
       .gt('expires_at', new Date().toISOString())
       .order('created_at', { ascending: false })
+      .limit(1),
+  )
+  return sessions[0] ? withPeer(sessions[0], userId) : null
+}
+
+/** Recherche ACTIVE (que je cherche ou qu'on me cherche), retrouvée au lancement de l'app. */
+export async function getActiveSearch(userId: string): Promise<SearchDetails | null> {
+  const sessions = unwrap(
+    await supabase
+      .from('search_sessions')
+      .select('*')
+      .eq('status', 'active')
+      .gt('expires_at', new Date().toISOString())
+      .order('accepted_at', { ascending: false })
       .limit(1),
   )
   return sessions[0] ? withPeer(sessions[0], userId) : null
@@ -349,6 +364,25 @@ export async function markFound(sessionId: string): Promise<SearchSessionRow> {
   return unwrap(await supabase.rpc('mark_found', { p_session_id: sessionId }))
 }
 
+/**
+ * Prolonger une recherche active (10 dernières minutes) : directe si l'autre m'y autorise,
+ * sinon demande envoyée à l'autre.
+ */
+export async function extendSession(sessionId: string): Promise<{ status: 'extended' | 'requested'; minutes: number }> {
+  const result = unwrap(await supabase.rpc('extend_session', { p_session_id: sessionId }))
+  return { status: result.status, minutes: result.minutes }
+}
+
+/** Répondre à la demande de prolongation de l'autre. */
+export async function respondExtension(sessionId: string, accept: boolean): Promise<SearchSessionRow> {
+  return unwrap(await supabase.rpc('respond_extension', { p_session_id: sessionId, p_accept: accept }))
+}
+
+/** « M'envoyer une notification de test » (5 par heure). */
+export async function sendTestNotification(): Promise<void> {
+  unwrap(await supabase.rpc('send_test_notification'))
+}
+
 /** Termine une recherche (annulée, refusée ou terminée selon son état et l'appelant). */
 export async function endSearch(sessionId: string): Promise<SearchSessionRow> {
   return unwrap(await supabase.rpc('end_search', { p_session_id: sessionId }))
@@ -405,10 +439,19 @@ export async function updateBio(userId: string, bio: string): Promise<ProfileRow
 }
 
 /** Enregistre l'avatar du créateur, après validation par la liste blanche (null = aucun). */
-export async function updateAvatarConfig(userId: string, config: unknown): Promise<ProfileRow> {
+/** Enregistre l'avatar, et la couleur du fond si elle est donnée (une des 5 couleurs autorisées). */
+export async function updateAvatarConfig(userId: string, config: unknown, color?: string): Promise<ProfileRow> {
   const safe = config === null ? null : sanitizeAvatarConfig(config)
   if (config !== null && !safe) throw new Error('Avatar invalide.')
-  return unwrap(await supabase.from('profiles').update({ avatar_config: safe }).eq('id', userId).select('*').single())
+  const background = color && AVATAR_BACKGROUNDS.some((b) => b.hex === color) ? color : undefined
+  return unwrap(
+    await supabase
+      .from('profiles')
+      .update(background ? { avatar_config: safe, avatar_color: background } : { avatar_config: safe })
+      .eq('id', userId)
+      .select('*')
+      .single(),
+  )
 }
 
 // -----------------------------------------------------------------------------

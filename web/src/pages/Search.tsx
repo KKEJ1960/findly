@@ -1,15 +1,19 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Link, Navigate, useNavigate, useParams } from 'react-router'
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Avatar } from '../components/Avatar'
 import { ChevronLeftIcon } from '../components/icons'
-import { LocationHelp } from '../components/LocationHelp'
+import { DebugPanel } from '../components/DebugPanel'
+import { LastMeter } from '../components/LastMeter'
+import { SignalOverlay } from '../components/SignalOverlay'
+import { useMySettings } from '../hooks/useMySettings'
+import { AccuracyWarning, GpsGate } from '../components/GpsStatus'
 import { PageSkeleton } from '../components/PageSkeleton'
 import { Sheet } from '../components/Sheet'
 import { useLiveSearch } from '../hooks/useLiveSearch'
 import { useNow } from '../hooks/useNow'
 import { useRoute } from '../hooks/useRoute'
 import { isLive, useSearchDetails } from '../hooks/useSearchDetails'
-import { ApiError, endSearch, type SearchDetails } from '../lib/api'
+import { ApiError, endSearch, extendSession, markFound, respondExtension, type SearchDetails } from '../lib/api'
 import {
   distanceMeters,
   flightEstimateSeconds,
@@ -20,6 +24,7 @@ import {
   isInIleDeFrance,
   PLANE_DISTANCE_M,
   PRECISION_LABEL,
+  PRECISION_RADIUS,
   type LatLng,
 } from '../lib/geo'
 import { firstName } from '../lib/people'
@@ -34,6 +39,12 @@ import {
 import { useSession } from '../session/useSession'
 import styles from './search.module.css'
 import ui from './ui.module.css'
+
+/** Au-delà, la position de l'ami n'est plus considérée comme actuelle. */
+const PEER_FRESH_MS = 60_000
+/** Dernier mètre : ouvert sous 50 m (niveau Précis), refermé au-delà de 70 m. */
+const LAST_METER_IN_M = 50
+const LAST_METER_OUT_M = 70
 
 // MapLibre est lourd : chargé seulement quand la carte s'affiche.
 const SearchMap = lazy(() => import('../components/SearchMap'))
@@ -90,6 +101,8 @@ function useStop(sessionId: string) {
 
 function Ended({ details }: { details: SearchDetails | null }) {
   const s = details?.session
+  // « On s'est trouvés » (par moi ou par l'autre) : écran de retrouvailles.
+  if (s?.found_at) return <Navigate to={`/retrouve/${s.id}`} replace />
   const name = details ? firstName(details.peer.display_name) : 'Ton pote'
   const title =
     s?.found_at ? 'Vous vous êtes retrouvés !' : s?.status === 'refused' ? `${name} n’a pas accepté` : s?.status === 'cancelled' ? 'Recherche annulée' : 'Recherche terminée'
@@ -143,6 +156,84 @@ function Waiting({ details, now }: { details: SearchDetails; now: number }) {
 }
 
 // =============================================================================
+/** Prolonger : dans les 5 dernières minutes (ou depuis la notification), ou réponse à l'autre. */
+function ExtensionCard({ details, userId, name, remaining, fromNotification }: {
+  details: SearchDetails
+  userId: string | null
+  name: string
+  remaining: number
+  fromNotification: boolean
+}) {
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState<string | null>(null)
+  const requestedBy = details.session.extension_requested_by ?? null // absent avant la migration 13
+  const otherAsked = requestedBy !== null && requestedBy !== userId
+  const iAsked = requestedBy !== null && requestedBy === userId
+  const visible = otherAsked || iAsked || remaining <= 5 * 60_000 || (fromNotification && remaining <= 10 * 60_000)
+  if (!visible) return null
+
+  const run = async (action: () => Promise<string>) => {
+    setBusy(true)
+    setMessage(null)
+    try {
+      setMessage(await action())
+    } catch (err) {
+      setMessage(err instanceof ApiError && err.details ? err.details : 'Impossible pour le moment. Réessaie.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className={styles.extension} role="status">
+      {otherAsked ? (
+        <>
+          <strong>{name} veut prolonger la recherche</strong>
+          <div className={styles.extensionActions}>
+            <button
+              type="button"
+              className={ui.small}
+              disabled={busy}
+              onClick={() => void run(async () => (await respondExtension(details.session.id, true), 'Recherche prolongée.'))}
+            >
+              Accepter
+            </button>
+            <button
+              type="button"
+              className={ui.secondary}
+              disabled={busy}
+              onClick={() => void run(async () => (await respondExtension(details.session.id, false), 'Prolongation refusée.'))}
+            >
+              Refuser
+            </button>
+          </div>
+        </>
+      ) : iAsked ? (
+        <strong>Demande de prolongation envoyée à {name}…</strong>
+      ) : (
+        <>
+          <strong>Plus que {formatCountdown(remaining)}</strong>
+          <button
+            type="button"
+            className={ui.small}
+            disabled={busy}
+            onClick={() =>
+              void run(async () => {
+                const r = await extendSession(details.session.id)
+                return r.status === 'extended' ? `Prolongée de ${r.minutes} min.` : `Demande envoyée à ${name}.`
+              })
+            }
+          >
+            {busy ? '…' : 'Prolonger'}
+          </button>
+        </>
+      )}
+      {message && <span className={styles.muted}>{message}</span>}
+    </div>
+  )
+}
+
+// =============================================================================
 function Live({ details, now }: { details: SearchDetails; now: number }) {
   const session = useSession()
   const { id, expires_at } = details.session
@@ -150,7 +241,12 @@ function Live({ details, now }: { details: SearchDetails; now: number }) {
   const { stop, busy, error: stopError } = useStop(id)
   const name = firstName(details.peer.display_name)
 
-  const peerPos: LatLng | null = sharing.peer ? { lat: sharing.peer.lat, lng: sharing.peer.lng } : null
+  // Position de l'ami utilisable seulement si elle est valide et récente (< 60 s, pas en pause).
+  // La position unique de la longue distance reste valable (pas de suivi, par conception).
+  const peerAge = sharing.peer ? now - sharing.peer.receivedAt : Infinity
+  const peerFresh = !!sharing.peer && sharing.peerPausedAt === null && (sharing.peer.once === true || peerAge < PEER_FRESH_MS)
+  const peerShown: LatLng | null = sharing.peer ? { lat: sharing.peer.lat, lng: sharing.peer.lng } : null
+  const peerPos: LatLng | null = peerFresh ? peerShown : null
   const distance = sharing.me && peerPos ? distanceMeters(sharing.me, peerPos) : null
   const bothInIdf = !!sharing.me && !!peerPos && isInIleDeFrance(sharing.me) && isInIleDeFrance(peerPos)
 
@@ -175,6 +271,34 @@ function Live({ details, now }: { details: SearchDetails; now: number }) {
   }, [sharing.longDistance, peerShared, id])
 
   const [goOpen, setGoOpen] = useState(false)
+  const { settings } = useMySettings(session.user?.id ?? null)
+  const navigate = useNavigate()
+
+  // ---------------------------------------------------------------- Dernier mètre
+  const closeEnough = peerFresh && sharing.peer?.precision === 'precis' && !sharing.longDistance && distance !== null
+  const [lastMeterDismissed, setLastMeterDismissed] = useState(false)
+  const [inLastMeter, setInLastMeter] = useState(false)
+  useEffect(() => {
+    if (!closeEnough || distance === null || distance > LAST_METER_OUT_M) {
+      setInLastMeter(false)
+      setLastMeterDismissed(false) // on s'éloigne : la prochaine approche rouvrira l'écran
+    } else if (distance < LAST_METER_IN_M) {
+      setInLastMeter(true)
+    }
+  }, [closeEnough, distance])
+  const [foundBusy, setFoundBusy] = useState(false)
+  const found = async () => {
+    setFoundBusy(true)
+    try {
+      await markFound(id)
+      sharing.stop()
+      navigate(`/retrouve/${id}`, { replace: true })
+    } catch {
+      setFoundBusy(false)
+    }
+  }
+  const [searchParams] = useSearchParams()
+  const debug = searchParams.get('debug') === '1'
 
   // Hauteur du panneau → l'attribution de la carte reste visible juste au-dessus.
   const panelRef = useRef<HTMLElement>(null)
@@ -194,8 +318,15 @@ function Live({ details, now }: { details: SearchDetails; now: number }) {
   const remaining = new Date(expires_at).getTime() - now
   const links = peerPos ? navigationLinks(peerPos, effectiveMode) : null
 
+  const pausedMinutes = sharing.peerPausedAt !== null ? Math.max(1, Math.round((now - sharing.peerPausedAt) / 60_000)) : 0
   let summary: ReactNode = null
-  if (!peerPos) summary = <span className={styles.muted}>En attente de la position de {name}…</span>
+  if (sharing.peerPausedAt !== null) {
+    summary = (
+      <span className={styles.muted}>
+        Position de {name} en pause depuis {pausedMinutes} min (écran verrouillé ou autre appli).
+      </span>
+    )
+  } else if (!peerPos) summary = <span className={styles.muted}>En attente de la position de {name}…</span>
   else if (plane) {
     summary = (
       <>
@@ -246,13 +377,15 @@ function Live({ details, now }: { details: SearchDetails; now: number }) {
             color: me?.avatar_color ?? '#FF5A1F',
             config: me?.avatar_config ?? null,
             position: sharing.me,
+            radius: sharing.me?.accuracy ?? 0,
           }}
           peer={{
             name: details.peer.display_name,
             color: details.peer.avatar_color,
             config: details.peer.avatar_config,
-            position: peerPos,
-            precision: sharing.peer?.precision ?? null,
+            position: peerShown,
+            radius: sharing.peer ? Math.max(PRECISION_RADIUS[sharing.peer.precision], sharing.peer.accuracy ?? 0) : 0,
+            dimmed: !peerFresh,
           }}
           line={line}
           dashed={!!plane}
@@ -268,7 +401,11 @@ function Live({ details, now }: { details: SearchDetails; now: number }) {
         <span className={styles.topTitle}>
           <span className={styles.topName}>{name}</span>
           <span className={styles.topMeta}>
-            {sharing.sharedPrecision ? `Tu partages : ${PRECISION_LABEL[sharing.sharedPrecision]}` : 'Recherche de ta position…'}
+            {sharing.gps === 'off' && !sharing.longDistance
+              ? 'Partage en pause'
+              : sharing.sharedPrecision
+                ? `Tu partages : ${PRECISION_LABEL[sharing.sharedPrecision]}`
+                : 'Recherche de ta position…'}
           </span>
         </span>
       </header>
@@ -292,7 +429,7 @@ function Live({ details, now }: { details: SearchDetails; now: number }) {
           </div>
         )}
 
-        {sharing.peer && !sharing.longDistance && (
+        {sharing.peer && !sharing.longDistance && peerFresh && (
           <span className={styles.pillRow}>
             <span className={styles.pill}>
               <span className={styles.dot} aria-hidden="true" />
@@ -300,6 +437,10 @@ function Live({ details, now }: { details: SearchDetails; now: number }) {
             </span>
           </span>
         )}
+        {peerFresh && sharing.peer?.precision === 'ville' && !sharing.longDistance && (
+          <p className={styles.muted}>Position approximative (niveau Ville) : temps estimé indicatif.</p>
+        )}
+        {sharing.me && <AccuracyWarning accuracy={sharing.me.accuracy} />}
 
         <div className={styles.chips} role="radiogroup" aria-label="Moyen de transport">
           {modes.map((m) => (
@@ -316,6 +457,13 @@ function Live({ details, now }: { details: SearchDetails; now: number }) {
         {sharing.longDistance && (
           <p className={styles.muted}>Quand tu seras dans sa ville, relance une recherche pour le trouver précisément.</p>
         )}
+        <ExtensionCard
+          details={details}
+          userId={session.user?.id ?? null}
+          name={name}
+          remaining={remaining}
+          fromNotification={searchParams.get('prolonger') === '1'}
+        />
         {stopError && (
           <p className={ui.error} role="alert">
             {stopError}
@@ -362,7 +510,33 @@ function Live({ details, now }: { details: SearchDetails; now: number }) {
         </Sheet>
       )}
 
-      {sharing.gps === 'denied' && <LocationHelp onRetry={sharing.retry} onStop={() => void stop(sharing.stop)} />}
+      {inLastMeter && !lastMeterDismissed && sharing.me && peerPos && distance !== null && (
+        <LastMeter
+          name={name}
+          me={sharing.me}
+          peer={peerPos}
+          distance={distance}
+          uncertainty={sharing.me.accuracy + (sharing.peer?.accuracy ?? 0)}
+          beepsEnabled={settings?.beeps_enabled ?? true}
+          onSignal={sharing.sendSignal}
+          onFound={() => void found()}
+          foundBusy={foundBusy}
+          onClose={() => setLastMeterDismissed(true)}
+        />
+      )}
+      {inLastMeter && lastMeterDismissed && (
+        <button type="button" className={styles.lastMeterChip} onClick={() => setLastMeterDismissed(false)}>
+          Dernier mètre
+        </button>
+      )}
+      <SignalOverlay
+        signal={sharing.signal}
+        name={name}
+        flashEnabled={settings?.flash_enabled ?? true}
+        soundEnabled={settings?.sound_enabled ?? true}
+      />
+      <GpsGate sharing={sharing} name={name} onStop={() => void stop(sharing.stop)} />
+      {debug && <DebugPanel sharing={sharing} now={now} peerFresh={peerFresh} />}
     </div>
   )
 }

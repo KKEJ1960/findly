@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { countIncomingFriendRequests, getIncomingSearch, type SearchDetails } from '../lib/api'
+import { countIncomingFriendRequests, getActiveSearch, getIncomingSearch, type SearchDetails } from '../lib/api'
+import { syncPushSubscription } from '../lib/push'
 import { supabase } from '../lib/supabase'
 import { useSession } from '../session/useSession'
 import { RealtimeContext, type RealtimeValue } from './RealtimeContext'
@@ -34,6 +35,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
   const [friendRequestCount, setFriendRequestCount] = useState(0)
   const [refreshTick, setRefreshTick] = useState(0)
   const [incomingSearch, setIncomingSearch] = useState<SearchDetails | null>(null)
+  const [activeSearch, setActiveSearch] = useState<SearchDetails | null>(null)
 
   // ------------------------------------------------------------------ Canal unique
   useEffect(() => {
@@ -64,6 +66,11 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     }
   }, [userId])
 
+  // ------------------------------------------------------------------ Abonnement push (rattrapage au lancement)
+  useEffect(() => {
+    if (userId) void syncPushSubscription()
+  }, [userId])
+
   // ------------------------------------------------------------------ Badge des demandes d'ami
   useEffect(() => {
     if (!userId) return
@@ -83,14 +90,15 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     if (!userId) return
     let cancelled = false
     let expiryTimer: ReturnType<typeof setTimeout> | undefined
-    getIncomingSearch(userId)
-      .then((found) => {
+    Promise.all([getIncomingSearch(userId), getActiveSearch(userId)])
+      .then(([incoming, current]) => {
         if (cancelled) return
-        setIncomingSearch(found)
-        // Disparaît d'elle-même à l'expiration, même sans événement.
-        if (found) {
-          const ms = new Date(found.session.expires_at).getTime() - Date.now()
-          expiryTimer = setTimeout(() => setIncomingSearch(null), Math.max(0, ms))
+        setIncomingSearch(incoming)
+        setActiveSearch(current)
+        // Les deux disparaissent d'elles-mêmes à l'expiration, même sans événement.
+        const ends = [incoming, current].filter((x) => x !== null).map((x) => new Date(x.session.expires_at).getTime())
+        if (ends.length) {
+          expiryTimer = setTimeout(() => setSearchesVersion((v) => v + 1), Math.max(0, Math.min(...ends) - Date.now()) + 1000)
         }
       })
       .catch(() => {})
@@ -121,8 +129,9 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       friendRequestCount: userId ? friendRequestCount : 0,
       refreshFriendRequests,
       incomingSearch: userId ? incomingSearch : null,
+      activeSearch: userId ? activeSearch : null,
     }),
-    [friendshipsVersion, searchesVersion, friendRequestCount, refreshFriendRequests, userId, incomingSearch],
+    [friendshipsVersion, searchesVersion, friendRequestCount, refreshFriendRequests, userId, incomingSearch, activeSearch],
   )
 
   return <RealtimeContext.Provider value={value}>{children}</RealtimeContext.Provider>
