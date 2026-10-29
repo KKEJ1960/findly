@@ -21,11 +21,12 @@ const REQUEST_MODES: { value: FriendRequestsFrom; label: string; hint: string }[
   { value: 'personne', label: 'Personne', hint: 'Tu ne reçois plus de demande d’ami' },
 ]
 
-const SESSION_DURATIONS: SessionMinutes[] = [5, 15, 30]
+const SESSION_DURATIONS: SessionMinutes[] = [5, 15, 30, 60]
 
 const GUARANTEES = [
   'Tu es toujours prévenu quand quelqu’un te cherche',
-  'Un partage dure 30 min maximum',
+  'Un partage dure 1 h maximum',
+  'Ta position reste floue tant que ton pote est loin',
   'Si tu vois un ami, il te voit aussi',
   'Tu peux arrêter à tout moment',
   'Aucune position n’est enregistrée',
@@ -173,7 +174,7 @@ export default function Settings() {
                   className={ui.choice}
                   onClick={() => void update({ session_minutes: minutes })}
                 >
-                  {minutes} min
+                  {minutes === 60 ? '1 h' : `${minutes} min`}
                 </button>
               ))}
             </div>

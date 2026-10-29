@@ -80,3 +80,22 @@ Entre la fin de la session et l'exécution de `stop()`, un dernier message peut 
 - Un canal privé exige `config: { private: true }`, et **Allow public access** doit rester désactivé dans Realtime → Settings.
 - Ne rejoins le canal que si la session est `active`. Sinon l'abonnement sera refusé (`CHANNEL_ERROR … Unauthorized`).
 - Après `delete_my_account()`, appelle `stop()` sur les partages en cours, puis `supabase.auth.signOut()`.
+
+## Implémentation dans l'app (parcours de recherche)
+
+Le code suit ces règles dans `web/src/lib/sessionChannel.ts` (canal) et `web/src/hooks/useLiveSearch.ts` (GPS et envois).
+
+- **Précision progressive, appliquée par l'EXPÉDITEUR avant l'envoi.** Chaque appareil arrondit sa propre position sur une grille fixe, selon la distance entre les deux :
+
+  | Distance | Niveau | Arrondi |
+  |---|---|---|
+  | plus de 20 km | Ville | ≈ 5 km |
+  | 2 à 20 km | Quartier | ≈ 200 m |
+  | moins de 2 km | Précis | ≈ 1 m |
+
+  Tant que la position de l'autre est inconnue, le niveau est « Ville ». La position exacte ne quitte jamais l'appareil, sauf vers l'Edge Function `route` pour calculer un itinéraire, et elle n'y est pas journalisée.
+- **Fréquence.** Un envoi au plus toutes les 3 s, et seulement si la zone arrondie change (en mode Précis : un déplacement de 10 m).
+- **`hello`.** À l'arrivée sur le canal, l'appareil envoie `hello` et l'autre renvoie sa dernière position, puisque Realtime ne stocke rien.
+- **Longue distance.** Dès que plus de 150 km séparent les deux : UNE position « Ville » (`once: true`), puis le GPS s'arrête. Il n'y a pas de retour au suivi continu pendant la session.
+- **Validation.** Les positions reçues sont validées (nombres, bornes, niveau connu) avant d'être affichées.
+- **Durée et arrêt.** Une session dure au plus 60 min, garanti par la contrainte `search_sessions_max_duration`. Wake Lock pendant la session, et tout s'arrête (GPS, canal, Wake Lock) à la fin, à l'expiration, au bouton « Arrêter » ou en quittant l'écran.

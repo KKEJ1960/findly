@@ -567,7 +567,7 @@ await step(9, "Recherche automatique, retrouvailles et compteur", async (check) 
 });
 
 // =============================================================================
-await step(10, "Mode fantôme temporaire puis expiré, durée de session de la cible", async (check) => {
+await step(10, "Mode fantôme, durée de session de la cible (1 h max), accès aux itinéraires", async (check) => {
   requireContext(ids.A, ids.C);
 
   await check("10a. C en mode fantôme → la recherche de A est refusée", async () => {
@@ -583,6 +583,39 @@ await step(10, "Mode fantôme temporaire puis expiré, durée de session de la c
     assert(Math.abs(minutes - 5) < 1, `expire dans ${minutes.toFixed(1)} min`);
     ctx.acSession = session.id;
     return `expire dans ${minutes.toFixed(1)} min`;
+  });
+
+  await check("10c. A règle 1 h : la recherche de B acceptée dure ≈ 60 min (plafond)", async () => {
+    await settings("A", { session_minutes: 60 });
+    const session = await rpc(B, "create_search", { p_target_id: ids.A });
+    const accepted = await rpc(A, "accept_search", { p_session_id: session.id });
+    const minutes = minutesUntil(accepted.expires_at);
+    assert(Math.abs(minutes - 60) < 1, `expire dans ${minutes.toFixed(1)} min`);
+    ctx.baSession = session.id;
+    return `expire dans ${minutes.toFixed(1)} min`;
+  });
+
+  await check("10d. une durée hors liste (90 min) est refusée", async () => {
+    const { error } = await clients.A.from("user_settings").update({ session_minutes: 90 }).eq("user_id", ids.A);
+    assert(error, "90 min acceptée");
+    return describeError(error);
+  });
+
+  await check("10e. itinéraires (route_access) : participants oui, intrus non", async () => {
+    requireContext(ctx.baSession);
+    assert((await rpc(A, "route_access", { p_session_id: ctx.baSession, p_consume: false })) === true, "A refusé");
+    assert((await rpc(B, "route_access", { p_session_id: ctx.baSession, p_consume: false })) === true, "B refusé");
+    return expectError(D.rpc("route_access", { p_session_id: ctx.baSession, p_consume: false }), "search_not_active");
+  });
+
+  await check("10f. itinéraires : 60 calculs par heure, le 61e est refusé", async () => {
+    for (let i = 0; i < 60; i++) await rpc(B, "route_access", { p_session_id: ctx.baSession });
+    return expectError(B.rpc("route_access", { p_session_id: ctx.baSession }), "rate_limited");
+  });
+
+  await check("10g. session terminée → plus d'itinéraire", async () => {
+    await rpc(A, "end_search", { p_session_id: ctx.baSession });
+    return expectError(A.rpc("route_access", { p_session_id: ctx.baSession, p_consume: false }), "search_not_active");
   });
 });
 
@@ -641,12 +674,12 @@ await step(13, "Notifications (logique de send-push/messages.ts)", async (check)
   await check("13a. recherche automatique : part même si notify_searches = false", () => {
     const [m] = buildMessages({ type: "INSERT", table: "search_sessions", record: session("active"), old_record: null }, names);
     assert(m && shouldSend(m, muted), "notification non envoyée");
-    assert(m.title === "Emma te cherche" && m.url === "/recherche/s", `${m.title} → ${m.url}`);
+    assert(m.title === "Emma te cherche" && m.url === "/demande/s", `${m.title} → ${m.url}`);
     return `« ${m.title} — ${m.body} »`;
   });
   await check("13b. demande de recherche : respecte notify_searches, ouvre /demande/:id", () => {
     const [m] = buildMessages({ type: "INSERT", table: "search_sessions", record: session("pending"), old_record: null }, names);
-    assert(m.url === "/demande/s", m.url);
+    assert(m.title === "Emma veut te retrouver" && m.url === "/demande/s", `${m.title} → ${m.url}`);
     assert(!shouldSend(m, muted) && shouldSend(m, {}), "réglage ignoré");
   });
   await check("13c. demande d'ami → /amis/demandes ; acceptée → /amis", () => {
@@ -665,7 +698,68 @@ await step(13, "Notifications (logique de send-push/messages.ts)", async (check)
 });
 
 // =============================================================================
-await step(14, "Nettoyage : tous les comptes de test suppriment leur compte", async (check) => {
+await step(14, "Itinéraires (logique de route/logic.ts, sans appel réseau)", async (check) => {
+  const logic = await import("../supabase/functions/route/logic.ts");
+  const sid = "0b6f1c2e-3a4d-4e5f-8a9b-0c1d2e3f4a5b";
+
+  await check("14a. requêtes validées : coordonnées, mode, identifiant de session", () => {
+    const ok = logic.parseRequest({ action: "route", sessionId: sid, mode: "transit", from: { lat: 48.9, lng: 2.05 }, to: { lat: 48.85, lng: 2.35 } });
+    assert(ok?.mode === "transit", "requête valide refusée");
+    for (const bad of [
+      { action: "route", sessionId: sid, mode: "plane", from: { lat: 1, lng: 1 }, to: { lat: 1, lng: 1 } },
+      { action: "route", sessionId: "x", mode: "walk", from: { lat: 1, lng: 1 }, to: { lat: 1, lng: 1 } },
+      { action: "route", sessionId: sid, mode: "walk", from: { lat: 95, lng: 1 }, to: { lat: 1, lng: 1 } },
+      { action: "reverse", sessionId: sid, point: { lat: "48", lng: 2 } },
+    ]) assert(logic.parseRequest(bad) === null, `acceptée : ${JSON.stringify(bad)}`);
+  });
+
+  await check("14b. Île-de-France : Carrières-sous-Poissy, Paris, Meaux oui ; Rouen, Abidjan non", () => {
+    const idf = [[48.947, 2.04], [48.8566, 2.3522], [48.96, 2.88]].every(([lat, lng]) => logic.isInIleDeFrance({ lat, lng }));
+    const out = [[49.44, 1.1], [5.36, -4.008]].some(([lat, lng]) => logic.isInIleDeFrance({ lat, lng }));
+    assert(idf && !out, "boîte de l'Île-de-France incorrecte");
+  });
+
+  await check("14c. PRIM : durée, correspondances, lignes (RER A, M14…) et tracé", () => {
+    const r = logic.parsePrimJourneys({
+      journeys: [{
+        type: "best", duration: 2940, nb_transfers: 1,
+        sections: [
+          { type: "street_network", geojson: { coordinates: [[2.04, 48.947], [2.05, 48.94]] } },
+          { type: "public_transport", display_informations: { commercial_mode: "RER", code: "A", color: "E3051C", text_color: "FFFFFF" }, geojson: { coordinates: [[2.05, 48.94], [2.3, 48.87]] } },
+          { type: "transfer" },
+          { type: "public_transport", display_informations: { commercial_mode: "Métro", code: "14", color: "62259D", text_color: "FFFFFF" }, geojson: { coordinates: [[2.3, 48.87], [2.35, 48.85]] } },
+        ],
+      }],
+    });
+    assert(r && r.duration === 2940 && r.transit.transfers === 1, JSON.stringify(r?.transit));
+    const labels = r.transit.lines.map((l) => l.label).join(", ");
+    assert(labels === "RER A, M14" && r.transit.lines[0].color === "#E3051C", labels);
+    assert(r.geometry.length === 3 && r.distance > 20_000, `${r.geometry.length} tronçons, ${r.distance} m`);
+    return `${labels} · ${Math.round(r.duration / 60)} min · ${r.transit.transfers} correspondance`;
+  });
+
+  await check("14d. noms de lignes : T3a, Bus 258, Train J", () => {
+    const got = [["Tramway", "T3a"], ["Bus", "258"], ["Transilien", "J"]].map(([m, c]) => logic.lineLabel(m, c)).join(", ");
+    assert(got === "T3a, Bus 258, Train J", got);
+  });
+
+  await check("14e. openrouteservice : distance, durée, tracé ; ville par géocodage inverse", () => {
+    const r = logic.parseOrsDirections({ features: [{ geometry: { coordinates: [[2.35, 48.85], [2.36, 48.86]] }, properties: { summary: { distance: 1500, duration: 1080 } } }] }, "walk");
+    assert(r && r.distance === 1500 && r.duration === 1080 && r.geometry[0].length === 2, JSON.stringify(r));
+    assert(logic.parseOrsDirections({ error: { code: 2004 } }, "car") === null, "erreur ORS non détectée");
+    const city = logic.parseReverse({ features: [{ properties: { locality: "Abidjan", country: "Côte d'Ivoire" } }] });
+    assert(city.city === "Abidjan" && city.country === "Côte d'Ivoire", JSON.stringify(city));
+  });
+
+  await check("14f. cache : clé arrondie à ≈ 10 m, sans identifiant de session", () => {
+    const a = logic.cacheKey({ action: "route", sessionId: sid, mode: "walk", from: { lat: 48.85661, lng: 2.35221 }, to: { lat: 48.9, lng: 2.3 } });
+    const b = logic.cacheKey({ action: "route", sessionId: sid, mode: "walk", from: { lat: 48.85664, lng: 2.35218 }, to: { lat: 48.9, lng: 2.3 } });
+    assert(a === b && !a.includes(sid), a);
+  });
+});
+
+// =============================================================================
+await step(15, "Nettoyage : tous les comptes de test suppriment leur compte", async (check) => {
   for (const [client, channel] of channels) await client.removeChannel(channel).catch(() => {});
   const remaining = [];
   clients.G = G;

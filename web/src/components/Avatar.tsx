@@ -12,10 +12,10 @@ type Props = {
   config?: unknown
   /** profiles.onboarded : sans avatar créé, une icône de profil remplace les initiales tant que false. */
   onboarded: boolean
-  size?: 'sm' | 'md' | 'lg' | 'xl'
+  size?: 'sm' | 'md' | 'lg' | 'xl' | 'xxl'
 }
 
-const ICON_SIZE = { sm: 22, md: 28, lg: 32, xl: 44 } as const
+const ICON_SIZE = { sm: 22, md: 28, lg: 32, xl: 44, xxl: 64 } as const
 
 /** Avatar rond. Décoratif : le nom est toujours écrit à côté ou porté par le lien. */
 export function Avatar({ name, color, config, onboarded, size = 'md' }: Props) {

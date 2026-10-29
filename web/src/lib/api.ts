@@ -204,6 +204,68 @@ export async function getOpenSearch(userId: string): Promise<OpenSearch | null> 
   return { session, friend: friend ?? { id: friendId, display_name: 'ton pote' } }
 }
 
+/** L'autre participant d'une recherche (profil lisible : ami). */
+export type SearchPeer = Pick<ProfileRow, 'id' | 'display_name' | 'avatar_color' | 'avatar_config' | 'onboarded'>
+
+/** Une recherche vue par l'un des deux participants. */
+export type SearchDetails = {
+  session: SearchSessionRow
+  peer: SearchPeer
+  /** requester : c'est moi qui cherche ; target : on me cherche. */
+  role: 'requester' | 'target'
+}
+
+const PEER_COLUMNS = 'id, display_name, avatar_color, avatar_config, onboarded'
+
+async function withPeer(session: SearchSessionRow, userId: string): Promise<SearchDetails> {
+  const role = session.requester_id === userId ? 'requester' : 'target'
+  const peerId = role === 'requester' ? session.target_id : session.requester_id
+  const peer = unwrap(await supabase.from('profiles').select(PEER_COLUMNS).eq('id', peerId).maybeSingle())
+  return {
+    session,
+    role,
+    peer: peer ?? { id: peerId, display_name: 'Ton pote', avatar_color: '#FF5A1F', avatar_config: null, onboarded: true },
+  }
+}
+
+/** Une recherche dont je suis participant (RLS), ou null. */
+export async function getSearch(sessionId: string, userId: string): Promise<SearchDetails | null> {
+  const session = unwrap(await supabase.from('search_sessions').select('*').eq('id', sessionId).maybeSingle())
+  return session ? withPeer(session, userId) : null
+}
+
+/**
+ * La recherche qui me concerne en tant que personne cherchée et qui demande mon
+ * attention : en attente de réponse, ou active (automatique ou acceptée). null sinon.
+ */
+export async function getIncomingSearch(userId: string): Promise<SearchDetails | null> {
+  const sessions = unwrap(
+    await supabase
+      .from('search_sessions')
+      .select('*')
+      .eq('target_id', userId)
+      .in('status', ['pending', 'active'])
+      .gt('expires_at', new Date().toISOString())
+      .order('created_at', { ascending: false })
+      .limit(1),
+  )
+  return sessions[0] ? withPeer(sessions[0], userId) : null
+}
+
+/** Demandes de recherche reçues, en attente et non expirées (écran /demandes). */
+export async function listIncomingSearches(userId: string): Promise<SearchDetails[]> {
+  const sessions = unwrap(
+    await supabase
+      .from('search_sessions')
+      .select('*')
+      .eq('target_id', userId)
+      .eq('status', 'pending')
+      .gt('expires_at', new Date().toISOString())
+      .order('created_at', { ascending: false }),
+  )
+  return Promise.all(sessions.map((s) => withPeer(s, userId)))
+}
+
 // -----------------------------------------------------------------------------
 // Amis
 // -----------------------------------------------------------------------------

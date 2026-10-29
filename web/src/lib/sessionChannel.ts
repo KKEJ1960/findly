@@ -1,18 +1,30 @@
 // =============================================================================
-// Canal privé d'une session de recherche (`session:<id>`) + GPS
+// Canal privé d'une session de recherche (`session:<id>`)
 // =============================================================================
 // Règles (docs/realtime-securite.md) :
 //   - tous les .on() AVANT .subscribe() ;
-//   - à `status_changed` non actif, ou à l'expiration : clearWatch + removeChannel ;
-//   - aucune position affichée après la fin.
+//   - à `status_changed` non actif, ou à l'expiration : arrêt (GPS via onStop + removeChannel) ;
+//   - aucune position transmise après la fin.
 // Le nom du canal ne peut PAS être rendu unique par instance : la politique RLS de
 // realtime.messages n'accepte que le sujet exact `session:<id>`. À la place, une
 // seule instance par session : un canal resté ouvert sur ce sujet est fermé d'abord.
+//
+// Messages (broadcast, jamais stockés) :
+//   position : position DÉJÀ arrondie par l'expéditeur selon le niveau de précision ;
+//   hello    : « je viens d'arriver » → l'autre renvoie sa dernière position ;
+//   status_changed : envoyé par la base (trigger broadcast_search_status).
 // =============================================================================
 
+import type { Precision } from './geo'
 import { supabase } from './supabase'
 
-export type Position = { lat: number; lng: number; accuracy: number }
+export type SharedPosition = {
+  lat: number
+  lng: number
+  precision: Precision
+  /** Longue distance : position unique, l'expéditeur a coupé son GPS. */
+  once?: boolean
+}
 
 type Sharing = { stop: () => void }
 
@@ -25,64 +37,83 @@ export function stopAllSharing(): void {
 }
 
 type Handlers = {
-  onPosition: (position: Position) => void
+  onPosition: (position: SharedPosition) => void
+  onHello: () => void
+  /** Canal rejoint (ou rejoint à nouveau après une coupure). */
+  onJoined: () => void
   /** Statut reçu en direct (« ended », « expired »…) ; le partage s'arrête de lui-même. */
-  onStatus?: (status: string) => void
+  onStatus: (status: string) => void
+  /** Appelé une fois à l'arrêt, quelle qu'en soit la raison (GPS, Wake Lock…). */
+  onStop: () => void
   /** Date d'expiration de la session : arrêt local à l'échéance, même sans événement. */
   expiresAt: string
 }
 
-export function joinSessionChannel(sessionId: string, { onPosition, onStatus, expiresAt }: Handlers) {
+const isFiniteNumber = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n)
+const PRECISIONS: ReadonlySet<string> = new Set<Precision>(['ville', 'quartier', 'precis'])
+
+/** Le contenu vient de l'autre appareil : on le valide avant de l'afficher. */
+function parsePosition(payload: unknown): SharedPosition | null {
+  const p = payload as Partial<SharedPosition> | null
+  if (!p || !isFiniteNumber(p.lat) || !isFiniteNumber(p.lng)) return null
+  if (Math.abs(p.lat) > 90 || Math.abs(p.lng) > 180 || !PRECISIONS.has(String(p.precision))) return null
+  return { lat: p.lat, lng: p.lng, precision: p.precision as Precision, once: p.once === true }
+}
+
+export function joinSessionChannel(sessionId: string, handlers: Handlers) {
   const topic = `session:${sessionId}`
   for (const existing of supabase.getChannels()) {
     if (existing.topic === `realtime:${topic}`) void supabase.removeChannel(existing)
   }
 
   let stopped = false
-  let watchId: number | null = null
 
   const channel = supabase
-    .channel(topic, { config: { private: true } })
+    .channel(topic, { config: { private: true, broadcast: { self: false } } })
     .on('broadcast', { event: 'position' }, ({ payload }) => {
-      if (!stopped) onPosition(payload as Position)
+      if (stopped) return // règle 3 : rien après la fin
+      const position = parsePosition(payload)
+      if (position) handlers.onPosition(position)
+    })
+    .on('broadcast', { event: 'hello' }, () => {
+      if (!stopped) handlers.onHello()
     })
     .on('broadcast', { event: 'status_changed' }, ({ payload }) => {
       const status = String((payload as { status?: string }).status ?? '')
-      onStatus?.(status)
+      handlers.onStatus(status)
       if (status !== 'active') stop()
     })
-  channel.subscribe()
+  channel.subscribe((status) => {
+    if (status === 'SUBSCRIBED' && !stopped) handlers.onJoined()
+  })
 
-  const expiryTimer = setTimeout(stop, Math.max(0, new Date(expiresAt).getTime() - Date.now()))
+  const expiryTimer = setTimeout(stop, Math.max(0, new Date(handlers.expiresAt).getTime() - Date.now()))
 
   function stop() {
     if (stopped) return
     stopped = true
-    if (watchId !== null) navigator.geolocation.clearWatch(watchId)
     clearTimeout(expiryTimer)
     void supabase.removeChannel(channel)
     activeSharings.delete(sharing)
+    handlers.onStop()
   }
   const sharing: Sharing = { stop }
   activeSharings.add(sharing)
 
   return {
-    /** Commence à envoyer sa position (à appeler une fois la session active). */
-    startGps(onError?: (error: GeolocationPositionError) => void) {
-      if (stopped || watchId !== null) return
-      watchId = navigator.geolocation.watchPosition(
-        ({ coords }) => {
-          if (stopped) return
-          void channel.send({
-            type: 'broadcast',
-            event: 'position',
-            payload: { lat: coords.latitude, lng: coords.longitude, accuracy: coords.accuracy },
-          })
-        },
-        onError,
-        { enableHighAccuracy: true, maximumAge: 2000 },
-      )
+    sendPosition(position: SharedPosition) {
+      if (stopped) return
+      void channel.send({ type: 'broadcast', event: 'position', payload: position })
+    },
+    sendHello() {
+      if (stopped) return
+      void channel.send({ type: 'broadcast', event: 'hello', payload: {} })
+    },
+    get stopped() {
+      return stopped
     },
     stop,
   }
 }
+
+export type SessionChannel = ReturnType<typeof joinSessionChannel>

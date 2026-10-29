@@ -418,6 +418,10 @@ enabled = true
 [functions.send-push]
 verify_jwt = false
 
+# Itinéraires : appelée par l'app avec le jeton de l'utilisateur (vérifié).
+[functions.route]
+verify_jwt = true
+
 # Modèles d'email avec code à 6 chiffres ({{ .Token }}), en local.
 # Sur le projet hébergé : copier le contenu de ces fichiers dans le dashboard.
 [auth.email.template.confirmation]

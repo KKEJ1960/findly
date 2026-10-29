@@ -16,6 +16,62 @@ const CREDITS = [
   },
 ]
 
+// Carte et itinéraires : attributions exigées par les fournisseurs (aussi affichées sur la carte).
+const MAP_CREDITS = [
+  {
+    name: '© OpenStreetMap',
+    author: 'Contributeurs OpenStreetMap',
+    license: 'Données sous licence ODbL',
+    url: 'https://www.openstreetmap.org/copyright',
+  },
+  {
+    name: 'OpenFreeMap',
+    author: 'Fond de carte (tuiles vectorielles OpenMapTiles)',
+    license: 'Service gratuit, sans clé',
+    url: 'https://openfreemap.org',
+  },
+  {
+    name: 'openrouteservice',
+    author: 'HeiGIT',
+    license: 'Itinéraires à pied, à vélo, en voiture et nom des villes',
+    url: 'https://openrouteservice.org',
+  },
+  {
+    name: 'Île-de-France Mobilités',
+    author: 'Calculateur d’itinéraires (portail PRIM)',
+    license: 'Licence Mobilités',
+    url: 'https://prim.iledefrance-mobilites.fr',
+  },
+  {
+    name: 'MapLibre GL JS',
+    author: 'MapLibre',
+    license: 'Licence BSD-3-Clause',
+    url: 'https://maplibre.org',
+  },
+]
+
+type Credit = (typeof CREDITS)[number]
+
+function CreditList({ credits }: { credits: Credit[] }) {
+  return (
+    <ul className={ui.list}>
+      {credits.map((credit) => (
+        <li key={credit.name} className={ui.row}>
+          <span className={ui.rowText}>
+            <span className={ui.rowTitle}>{credit.name}</span>
+            <span className={ui.rowMeta}>
+              {credit.author} · {credit.license}
+            </span>
+          </span>
+          <a href={credit.url} className={ui.secondary} target="_blank" rel="noreferrer noopener">
+            Site
+          </a>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 /** /credits : auteurs et licences des éléments utilisés dans Findly. */
 export default function Credits() {
   return (
@@ -23,21 +79,9 @@ export default function Credits() {
       <PageHeader title="Crédits" backTo="/parametres" />
       <main className={ui.content}>
         <p className={ui.muted}>Les avatars de Findly sont créés avec ces outils libres. Merci à leurs auteurs.</p>
-        <ul className={ui.list}>
-          {CREDITS.map((credit) => (
-            <li key={credit.name} className={ui.row}>
-              <span className={ui.rowText}>
-                <span className={ui.rowTitle}>{credit.name}</span>
-                <span className={ui.rowMeta}>
-                  {credit.author} · {credit.license}
-                </span>
-              </span>
-              <a href={credit.url} className={ui.secondary} target="_blank" rel="noreferrer noopener">
-                Site
-              </a>
-            </li>
-          ))}
-        </ul>
+        <CreditList credits={CREDITS} />
+        <p className={ui.muted}>Carte et itinéraires :</p>
+        <CreditList credits={MAP_CREDITS} />
       </main>
     </div>
   )

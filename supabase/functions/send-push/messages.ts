@@ -86,7 +86,8 @@ function searchMessages(
         title: `${requester} te cherche`,
         body: `Tu es visible ${sessionMinutes(s)} min. Tu peux arrêter à tout moment.`,
         tag,
-        url: `/recherche/${s.id}`,
+        // /demande/:id affiche « Tu es visible pour … », le compte à rebours et « Arrêter ».
+        url: `/demande/${s.id}`,
         ttl: 5 * 60,
         urgency: "high",
         requireInteraction: true,
@@ -98,7 +99,7 @@ function searchMessages(
       return [{
         recipientId: s.target_id,
         setting: "notify_searches",
-        title: `${requester} te cherche`,
+        title: `${requester} veut te retrouver`,
         body: "Accepter de partager ta position ?",
         tag,
         url: `/demande/${s.id}`,

@@ -7,7 +7,7 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type FriendshipStatus = 'pending' | 'accepted'
 export type SearchStatus = 'pending' | 'active' | 'refused' | 'cancelled' | 'ended' | 'expired'
 export type FriendRequestsFrom = 'pseudo' | 'lien' | 'personne'
-export type SessionMinutes = 5 | 15 | 30
+export type SessionMinutes = 5 | 15 | 30 | 60
 
 export type ProfileRow = {
   id: string
@@ -223,6 +223,11 @@ export type Database = {
       mark_found: {
         Args: { p_session_id: string }
         Returns: SearchSessionRow
+      }
+      /** Réservée à l'Edge Function « route » (participant d’une session active, 60 calculs / h). */
+      route_access: {
+        Args: { p_session_id: string; p_consume?: boolean }
+        Returns: boolean
       }
       register_push_subscription: {
         Args: { p_endpoint: string; p_p256dh: string; p_auth: string; p_user_agent?: string | null }

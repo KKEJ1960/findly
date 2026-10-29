@@ -1,0 +1,180 @@
+// =============================================================================
+// Findly — Edge Function « route » : itinéraires et nom de ville
+// =============================================================================
+// Appelée par l'app (supabase.functions.invoke('route')) avec le jeton de l'utilisateur.
+//
+//   { action: 'route', sessionId, from: {lat,lng}, to: {lat,lng}, mode: 'walk'|'bike'|'car'|'transit' }
+//   { action: 'reverse', sessionId, point: {lat,lng} }
+//
+// Sécurité :
+//   - l'appelant doit être un compte complet ET participant d'une session ACTIVE
+//     (public.route_access, appelée avec SON jeton : la RLS et les règles SQL s'appliquent) ;
+//   - 60 calculs réels par heure et par utilisateur (les réponses en cache ne comptent pas) ;
+//   - cache mémoire de 60 s ;
+//   - AUCUNE coordonnée dans les journaux (seulement des codes d'erreur et des statuts HTTP) ;
+//   - les clés ORS_API_KEY et PRIM_API_KEY restent ici (secrets Supabase), jamais dans l'app.
+//
+// Deux fichiers à déployer ensemble : index.ts (ce fichier) et logic.ts.
+// SUPABASE_URL et SUPABASE_ANON_KEY sont fournis automatiquement.
+// =============================================================================
+
+import { createClient } from "npm:@supabase/supabase-js@2";
+import {
+  cacheKey,
+  isInIleDeFrance,
+  ORS_PROFILE,
+  parseOrsDirections,
+  parsePrimJourneys,
+  parseRequest,
+  parseReverse,
+  type RouteRequest,
+} from "./logic.ts";
+
+function requireEnv(name: string): string {
+  const value = Deno.env.get(name)?.trim();
+  if (!value) throw new Error(`Variable d'environnement manquante : ${name}`);
+  return value;
+}
+
+const SUPABASE_URL = requireEnv("SUPABASE_URL");
+const SUPABASE_ANON_KEY = requireEnv("SUPABASE_ANON_KEY");
+const ORS_API_KEY = requireEnv("ORS_API_KEY");
+const PRIM_API_KEY = requireEnv("PRIM_API_KEY");
+
+const ORS_BASE = "https://api.openrouteservice.org";
+const PRIM_JOURNEYS = "https://prim.iledefrance-mobilites.fr/marketplace/v2/navitia/journeys";
+const CACHE_TTL_MS = 60_000;
+const CACHE_MAX = 500;
+const PROVIDER_TIMEOUT_MS = 12_000;
+
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+function reply(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+}
+
+class Failure extends Error {
+  constructor(readonly status: number, readonly code: string) {
+    super(code);
+  }
+}
+
+// ------------------------------------------------------------------ Cache mémoire (par instance)
+const cache = new Map<string, { at: number; value: unknown }>();
+
+function cached(key: string): unknown | undefined {
+  const hit = cache.get(key);
+  if (!hit) return undefined;
+  if (Date.now() - hit.at > CACHE_TTL_MS) {
+    cache.delete(key);
+    return undefined;
+  }
+  return hit.value;
+}
+
+function remember(key: string, value: unknown) {
+  if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value!);
+  cache.set(key, { at: Date.now(), value });
+}
+
+// ------------------------------------------------------------------ Fournisseurs
+async function fetchJson(url: string, init: RequestInit, provider: string): Promise<unknown> {
+  const response = await fetch(url, { ...init, signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS) });
+  if (response.ok) return response.json();
+  // Statut seulement : la réponse peut contenir les coordonnées demandées.
+  console.error(`[route] ${provider} a répondu ${response.status}`);
+  await response.body?.cancel();
+  if (response.status === 429 || response.status === 403) throw new Failure(503, "provider_quota");
+  // ORS : 400/404 = itinéraire impossible ou trop long pour ce mode.
+  if (response.status === 400 || response.status === 404) throw new Failure(422, "route_unavailable");
+  throw new Failure(502, "provider_error");
+}
+
+async function compute(req: RouteRequest): Promise<unknown> {
+  if (req.action === "reverse") {
+    const params = new URLSearchParams({
+      "point.lat": String(req.point.lat),
+      "point.lon": String(req.point.lng),
+      size: "1",
+      layers: "locality,localadmin,county,region,country",
+    });
+    const json = await fetchJson(`${ORS_BASE}/geocode/reverse?${params}`, { headers: { Authorization: ORS_API_KEY } }, "ors-reverse");
+    return parseReverse(json);
+  }
+
+  if (req.mode === "transit") {
+    // Transports : uniquement si les DEUX positions sont en Île-de-France.
+    if (!isInIleDeFrance(req.from) || !isInIleDeFrance(req.to)) throw new Failure(422, "transit_outside_idf");
+    const url = `${PRIM_JOURNEYS}?from=${req.from.lng};${req.from.lat}&to=${req.to.lng};${req.to.lat}&count=3`;
+    const json = await fetchJson(url, { headers: { apiKey: PRIM_API_KEY, Accept: "application/json" } }, "prim");
+    const result = parsePrimJourneys(json);
+    if (!result) throw new Failure(422, "route_unavailable");
+    return result;
+  }
+
+  const json = await fetchJson(
+    `${ORS_BASE}/v2/directions/${ORS_PROFILE[req.mode]}/geojson`,
+    {
+      method: "POST",
+      headers: { Authorization: ORS_API_KEY, "Content-Type": "application/json", Accept: "application/geo+json" },
+      // radiuses -1 : accroche à la route la plus proche, même loin (positions arrondies « Quartier »).
+      body: JSON.stringify({ coordinates: [[req.from.lng, req.from.lat], [req.to.lng, req.to.lat]], radiuses: [-1, -1] }),
+    },
+    "ors-directions",
+  );
+  const result = parseOrsDirections(json, req.mode);
+  if (!result) throw new Failure(422, "route_unavailable");
+  return result;
+}
+
+// ------------------------------------------------------------------ Accès (avec le jeton de l'appelant)
+async function checkAccess(authorization: string, sessionId: string, consume: boolean) {
+  const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    global: { headers: { Authorization: authorization } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { error } = await supabase.rpc("route_access", { p_session_id: sessionId, p_consume: consume });
+  if (!error) return;
+  if (error.message === "rate_limited") throw new Failure(429, "rate_limited");
+  if (error.message === "search_not_active") throw new Failure(403, "search_not_active");
+  if (error.message === "not_authenticated" || error.message === "account_required") throw new Failure(401, error.message);
+  console.error(`[route] route_access : ${error.code ?? "erreur"}`);
+  throw new Failure(403, "forbidden");
+}
+
+Deno.serve(async (request) => {
+  if (request.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  if (request.method !== "POST") return reply(405, { error: "method_not_allowed" });
+
+  const authorization = request.headers.get("Authorization");
+  if (!authorization?.startsWith("Bearer ")) return reply(401, { error: "not_authenticated" });
+
+  let req: RouteRequest | null = null;
+  try {
+    req = parseRequest(await request.json());
+  } catch {
+    req = null;
+  }
+  if (!req) return reply(400, { error: "invalid_request" });
+
+  try {
+    await checkAccess(authorization, req.sessionId, false);
+    const key = cacheKey(req);
+    const hit = cached(key);
+    if (hit !== undefined) return reply(200, { ...(hit as object), cached: true });
+
+    await checkAccess(authorization, req.sessionId, true); // compte dans la limite de 60 / h
+    const value = await compute(req);
+    remember(key, value);
+    return reply(200, value);
+  } catch (err) {
+    if (err instanceof Failure) return reply(err.status, { error: err.code });
+    if (err instanceof Error && err.name === "TimeoutError") return reply(504, { error: "provider_timeout" });
+    console.error(`[route] erreur interne : ${err instanceof Error ? err.name : "inconnue"}`);
+    return reply(500, { error: "internal_error" });
+  }
+});

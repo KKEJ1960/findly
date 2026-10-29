@@ -13,6 +13,7 @@
     "@dicebear/avataaars": "^9.4.2",
     "@dicebear/core": "^9.4.3",
     "@supabase/supabase-js": "^2.118.0",
+    "maplibre-gl": "6.14.0",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -22,6 +23,7 @@
     "workbox-routing": "^7.4.1"
   },
   "devDependencies": {
+    "@types/geojson": "7946.0.16",
     "@types/node": "^24.19.2",
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.0",

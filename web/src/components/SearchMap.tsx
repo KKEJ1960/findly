@@ -1,0 +1,214 @@
+// Carte MapLibre (chargée en différé : ce module n'est importé que par l'écran de recherche).
+// Fond OpenFreeMap (gratuit, sans clé), style sombre recoloré aux couleurs de Findly.
+import 'maplibre-gl/dist/maplibre-gl.css'
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
+import { AttributionControl, LngLatBounds, Map as MapLibre, Marker, setWorkerUrl, type GeoJSONSource } from 'maplibre-gl'
+import type { FeatureCollection } from 'geojson'
+import { useEffect, useRef, useState } from 'react'
+import { renderAvatar, sanitizeAvatarConfig } from '../lib/avatar'
+import { circlePolygon, PRECISION_RADIUS, type LatLng, type Precision } from '../lib/geo'
+import { initials } from '../lib/people'
+import styles from './SearchMap.module.css'
+
+setWorkerUrl(workerUrl)
+
+const STYLE_URL = 'https://tiles.openfreemap.org/styles/dark'
+export const MAP_ATTRIBUTION =
+  '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> · ' +
+  '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> · ' +
+  '<a href="https://openrouteservice.org" target="_blank" rel="noopener">openrouteservice</a> · ' +
+  '<a href="https://prim.iledefrance-mobilites.fr" target="_blank" rel="noopener">Île-de-France Mobilités</a>'
+
+// Couleurs de tokens.css (la carte est dessinée en WebGL : pas de variables CSS).
+const ACCENT = '#ff5a1f'
+const PALETTE: Record<string, string> = { background: '#121110', water: '#17202a' }
+
+export type MapPerson = {
+  name: string
+  color: string
+  config: unknown
+  position: LatLng | null
+  /** Niveau de précision de cette position (zone floue autour si ≠ précis). */
+  precision?: Precision | null
+}
+
+type Props = {
+  me: MapPerson
+  peer: MapPerson
+  /** Itinéraire ([lng, lat]…) ou arc d'avion, tracé en orange. */
+  line: [number, number][][] | null
+  /** Pointillés (avion : estimation, pas un vrai trajet). */
+  dashed?: boolean
+  /** Change quand il faut recadrer (nouvel itinéraire, première position…). */
+  fitKey: string
+  /** Hauteur (px) cachée en bas par le panneau : le cadrage en tient compte. */
+  bottomInset: number
+}
+
+const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] }
+
+function markerElement(person: MapPerson, isMe: boolean): HTMLElement {
+  const el = document.createElement('div')
+  el.className = `${styles.marker} ${isMe ? styles.me : ''}`
+  el.style.background = person.color
+  const config = sanitizeAvatarConfig(person.config)
+  if (config) {
+    const img = document.createElement('img')
+    img.src = renderAvatar(config)
+    img.alt = ''
+    el.append(img)
+  } else {
+    el.textContent = initials(person.name)
+  }
+  el.setAttribute('aria-label', isMe ? 'Moi' : person.name)
+  return el
+}
+
+export default function SearchMap({ me, peer, line, dashed = false, fitKey, bottomInset }: Props) {
+  const containerRef = useRef<HTMLDivElement>(null)
+  const mapRef = useRef<MapLibre | null>(null)
+  const markersRef = useRef<{ me: Marker | null; peer: Marker | null }>({ me: null, peer: null })
+  const [ready, setReady] = useState(false)
+  const [followed, setFollowed] = useState(true) // recadrage auto tant que l'utilisateur ne déplace pas la carte
+  const [failed, setFailed] = useState(false)
+
+  // ------------------------------------------------------------------ Création de la carte
+  useEffect(() => {
+    const container = containerRef.current
+    if (!container) return
+    let map: MapLibre
+    try {
+      map = new MapLibre({
+        container,
+        style: STYLE_URL,
+        center: [2.3488, 48.8534], // Paris, avant la première position
+        zoom: 10,
+        attributionControl: false,
+        dragRotate: false,
+        pitchWithRotate: false,
+      })
+    } catch {
+      setFailed(true) // WebGL indisponible
+      return
+    }
+    map.touchZoomRotate.disableRotation()
+    map.addControl(new AttributionControl({ compact: true, customAttribution: MAP_ATTRIBUTION }), 'bottom-left')
+    map.on('dragstart', () => setFollowed(false))
+
+    map.on('load', () => {
+      for (const layer of map.getStyle().layers ?? []) {
+        const color = PALETTE[layer.id]
+        if (!color) continue
+        map.setPaintProperty(layer.id, layer.type === 'background' ? 'background-color' : 'fill-color', color)
+      }
+      map.addSource('zone', { type: 'geojson', data: EMPTY })
+      map.addLayer({ id: 'zone-fill', type: 'fill', source: 'zone', paint: { 'fill-color': ACCENT, 'fill-opacity': 0.12 } })
+      map.addLayer({ id: 'zone-line', type: 'line', source: 'zone', paint: { 'line-color': ACCENT, 'line-width': 1.5, 'line-opacity': 0.6 } })
+      map.addSource('route', { type: 'geojson', data: EMPTY })
+      map.addLayer({
+        id: 'route-casing',
+        type: 'line',
+        source: 'route',
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': '#121110', 'line-width': 9 },
+      })
+      map.addLayer({
+        id: 'route',
+        type: 'line',
+        source: 'route',
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': ACCENT, 'line-width': 5 },
+      })
+      setReady(true)
+    })
+    mapRef.current = map
+
+    return () => {
+      markersRef.current.me?.remove()
+      markersRef.current.peer?.remove()
+      markersRef.current = { me: null, peer: null }
+      map.remove()
+      mapRef.current = null
+      setReady(false)
+    }
+  }, [])
+
+  // ------------------------------------------------------------------ Marqueurs avatar
+  const meKey = `${me.name}|${me.color}|${JSON.stringify(me.config)}`
+  const peerKey = `${peer.name}|${peer.color}|${JSON.stringify(peer.config)}`
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+    for (const [key, person] of [['me', me], ['peer', peer]] as const) {
+      const existing = markersRef.current[key]
+      if (!person.position) {
+        existing?.remove()
+        markersRef.current[key] = null
+        continue
+      }
+      const lngLat: [number, number] = [person.position.lng, person.position.lat]
+      if (existing) existing.setLngLat(lngLat)
+      else markersRef.current[key] = new Marker({ element: markerElement(person, key === 'me') }).setLngLat(lngLat).addTo(map)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- recréés seulement si l'apparence change (meKey, peerKey)
+  }, [me.position?.lat, me.position?.lng, peer.position?.lat, peer.position?.lng, meKey, peerKey, ready])
+
+  // ------------------------------------------------------------------ Zone floue autour de l'ami
+  const peerLat = peer.position?.lat
+  const peerLng = peer.position?.lng
+  const peerPrecision = peer.precision
+  useEffect(() => {
+    const source = mapRef.current?.getSource<GeoJSONSource>('zone')
+    if (!ready || !source) return
+    const radius = peerPrecision ? PRECISION_RADIUS[peerPrecision] : 0
+    if (peerLat === undefined || peerLng === undefined || radius === 0) {
+      source.setData(EMPTY)
+      return
+    }
+    source.setData({
+      type: 'Feature',
+      properties: {},
+      geometry: { type: 'Polygon', coordinates: [circlePolygon({ lat: peerLat, lng: peerLng }, radius)] },
+    })
+  }, [ready, peerLat, peerLng, peerPrecision])
+
+  // ------------------------------------------------------------------ Tracé
+  useEffect(() => {
+    const map = mapRef.current
+    const source = map?.getSource<GeoJSONSource>('route')
+    if (!ready || !map || !source) return
+    source.setData(line ? { type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: line } } : EMPTY)
+    map.setPaintProperty('route', 'line-dasharray', dashed ? [1.5, 1.5] : [1, 0])
+  }, [ready, line, dashed])
+
+  // ------------------------------------------------------------------ Cadrage
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !followed) return
+    const points: [number, number][] = []
+    if (me.position) points.push([me.position.lng, me.position.lat])
+    if (peer.position) points.push([peer.position.lng, peer.position.lat])
+    for (const part of line ?? []) points.push(...part)
+    if (points.length === 0) return
+    if (points.length === 1) {
+      map.easeTo({ center: points[0], zoom: Math.max(map.getZoom(), 14) })
+      return
+    }
+    const bounds = points.reduce((b, p) => b.extend(p), new LngLatBounds(points[0], points[0]))
+    map.fitBounds(bounds, { padding: { top: 110, bottom: bottomInset + 70, left: 50, right: 50 }, maxZoom: 16, duration: 600 })
+    // Recadre sur un nouvel élément (fitKey), pas à chaque petit déplacement.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fitKey, followed, ready, bottomInset > 0])
+
+  return (
+    <div className={styles.wrap}>
+      <div ref={containerRef} className={styles.map} />
+      {failed && <p className={styles.failed}>La carte ne peut pas s’afficher sur cet appareil.</p>}
+      {!followed && (
+        <button type="button" className={styles.recenter} onClick={() => setFollowed(true)}>
+          Recentrer
+        </button>
+      )}
+    </div>
+  )
+}

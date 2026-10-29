@@ -1,4 +1,5 @@
 import { createContext } from 'react'
+import type { SearchDetails } from '../lib/api'
 
 export type RealtimeValue = {
   /** Incrémenté à chaque changement des amitiés de l'utilisateur (demandes, acceptations…). */
@@ -9,6 +10,8 @@ export type RealtimeValue = {
   friendRequestCount: number
   /** À appeler après avoir accepté ou refusé une demande (un refus ne déclenche aucun événement). */
   refreshFriendRequests: () => void
+  /** Recherche où l'on me cherche : en attente de ma réponse, ou active. null sinon. */
+  incomingSearch: SearchDetails | null
 }
 
 export const RealtimeContext = createContext<RealtimeValue | null>(null)

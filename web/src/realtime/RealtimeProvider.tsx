@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { countIncomingFriendRequests } from '../lib/api'
+import { countIncomingFriendRequests, getIncomingSearch, type SearchDetails } from '../lib/api'
 import { supabase } from '../lib/supabase'
 import { useSession } from '../session/useSession'
 import { RealtimeContext, type RealtimeValue } from './RealtimeContext'
@@ -33,6 +33,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
   const [searchesVersion, setSearchesVersion] = useState(0)
   const [friendRequestCount, setFriendRequestCount] = useState(0)
   const [refreshTick, setRefreshTick] = useState(0)
+  const [incomingSearch, setIncomingSearch] = useState<SearchDetails | null>(null)
 
   // ------------------------------------------------------------------ Canal unique
   useEffect(() => {
@@ -77,6 +78,28 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     }
   }, [userId, friendshipsVersion, refreshTick])
 
+  // ------------------------------------------------------------------ Recherche reçue (carte en haut de l'écran)
+  useEffect(() => {
+    if (!userId) return
+    let cancelled = false
+    let expiryTimer: ReturnType<typeof setTimeout> | undefined
+    getIncomingSearch(userId)
+      .then((found) => {
+        if (cancelled) return
+        setIncomingSearch(found)
+        // Disparaît d'elle-même à l'expiration, même sans événement.
+        if (found) {
+          const ms = new Date(found.session.expires_at).getTime() - Date.now()
+          expiryTimer = setTimeout(() => setIncomingSearch(null), Math.max(0, ms))
+        }
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+      clearTimeout(expiryTimer)
+    }
+  }, [userId, searchesVersion])
+
   // Retour sur l'app : on recompte et on prévient les écrans (événements manqués en veille).
   useEffect(() => {
     if (!userId) return
@@ -97,8 +120,9 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       searchesVersion,
       friendRequestCount: userId ? friendRequestCount : 0,
       refreshFriendRequests,
+      incomingSearch: userId ? incomingSearch : null,
     }),
-    [friendshipsVersion, searchesVersion, friendRequestCount, refreshFriendRequests, userId],
+    [friendshipsVersion, searchesVersion, friendRequestCount, refreshFriendRequests, userId, incomingSearch],
   )
 
   return <RealtimeContext.Provider value={value}>{children}</RealtimeContext.Provider>
