@@ -1,0 +1,43 @@
+/* Discret : sous la barre du haut de la carte, à gauche (le bouton Recentrer est à droite). */
+.banner {
+  position: fixed;
+  top: calc(env(safe-area-inset-top) + 78px);
+  left: var(--gutter);
+  z-index: 55;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: var(--shadow);
+}
+
+.button {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--r-button);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+/* Écrans de saisie : une seule ligne en bas, au-dessus des boutons (le contenu défile dessous). */
+.floating {
+  top: auto;
+  bottom: calc(env(safe-area-inset-bottom) + 124px);
+  left: 50%;
+  flex-direction: row;
+  align-items: center;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--gutter));
+  transform: translateX(-50%);
+}

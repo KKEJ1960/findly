@@ -33,7 +33,22 @@ function base64UrlToUint8Array(base64Url: string): Uint8Array<ArrayBuffer> {
   return bytes
 }
 
-export type EnablePushResult = 'enabled' | 'denied' | 'unsupported'
+export type EnablePushResult = 'enabled' | 'denied' | 'unsupported' | 'sw_timeout'
+
+export const PUSH_TIMEOUT_MESSAGE = 'Le service de notifications ne répond pas. Ferme Findly, rouvre-le, puis réessaie.'
+
+const SW_READY_TIMEOUT_MS = 10_000
+
+/** navigator.serviceWorker.ready, ou null après 10 s (service worker qui ne s'installe pas). */
+function serviceWorkerReady(): Promise<ServiceWorkerRegistration | null> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), SW_READY_TIMEOUT_MS)
+    void navigator.serviceWorker.ready.then((registration) => {
+      clearTimeout(timer)
+      resolve(registration)
+    })
+  })
+}
 
 /**
  * Demande la permission (à appeler uniquement depuis un clic), abonne ce navigateur
@@ -45,7 +60,8 @@ export async function enablePushNotifications(): Promise<EnablePushResult> {
   const permission = await Notification.requestPermission()
   if (permission !== 'granted') return 'denied'
 
-  const registration = await navigator.serviceWorker.ready
+  const registration = await serviceWorkerReady()
+  if (!registration) return 'sw_timeout'
   const subscription =
     (await registration.pushManager.getSubscription()) ??
     (await registration.pushManager.subscribe({

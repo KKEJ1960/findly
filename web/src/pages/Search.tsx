@@ -237,7 +237,7 @@ function ExtensionCard({ details, userId, name, remaining, fromNotification }: {
 function Live({ details, now }: { details: SearchDetails; now: number }) {
   const session = useSession()
   const { id, expires_at } = details.session
-  const sharing = useLiveSearch(id, expires_at, true)
+  const sharing = useLiveSearch(id, expires_at, true, session.user?.id ?? null, details.peer.id)
   const { stop, busy, error: stopError } = useStop(id)
   const name = firstName(details.peer.display_name)
 

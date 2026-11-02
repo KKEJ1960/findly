@@ -103,3 +103,9 @@
   color: var(--muted);
   font-size: 14px;
 }
+
+.version {
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}

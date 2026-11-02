@@ -95,6 +95,8 @@ Le code suit ces règles dans `web/src/lib/sessionChannel.ts` (canal) et `web/sr
 
   Tant que la position de l'autre est inconnue, le niveau est « Ville ». La position exacte ne quitte jamais l'appareil, sauf vers l'Edge Function `route` pour calculer un itinéraire, et elle n'y est pas journalisée.
 - **Fréquence.** Un envoi au plus toutes les 3 s, et seulement si la zone arrondie change (en mode Précis : un déplacement de 10 m).
+- **Expéditeur.** Chaque message porte `from` (l'identifiant de l'expéditeur). Seuls ceux de l'autre participant sont acceptés : jamais les miens, même depuis un autre onglet ou appareil. Sans ça, ma propre position passerait pour celle de l'ami et ferait monter la précision partagée.
+- **Rien avant SUBSCRIBED.** Hors du canal, `send()` passerait par l'API REST, et le message reviendrait à son expéditeur. La position la plus récente est gardée, puis envoyée à l'arrivée sur le canal.
 - **`hello`.** À l'arrivée sur le canal, l'appareil envoie `hello` et l'autre renvoie sa dernière position, puisque Realtime ne stocke rien.
 - **Longue distance.** Dès que plus de 150 km séparent les deux : UNE position « Ville » (`once: true`), puis le GPS s'arrête. Il n'y a pas de retour au suivi continu pendant la session.
 - **Validation.** Les positions reçues sont validées (nombres, bornes, niveau connu) avant d'être affichées.

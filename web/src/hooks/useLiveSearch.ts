@@ -77,7 +77,13 @@ const getPosition = (options: PositionOptions) =>
  *   La session, elle, continue : elle ne se termine que par « Arrêter », par l'autre ou à l'expiration.
  * - Rien n'est stocké.
  */
-export function useLiveSearch(sessionId: string | undefined, expiresAt: string | undefined, active: boolean) {
+export function useLiveSearch(
+  sessionId: string | undefined,
+  expiresAt: string | undefined,
+  active: boolean,
+  myId: string | null,
+  peerId: string | undefined,
+) {
   const [state, setState] = useState<LiveSearch>(INITIAL)
   const patch = useCallback((p: Partial<LiveSearch>) => setState((s) => ({ ...s, ...p })), [])
 
@@ -105,7 +111,7 @@ export function useLiveSearch(sessionId: string | undefined, expiresAt: string |
 
   useEffect(() => {
     const expiresAt = expiresAtRef.current
-    if (!sessionId || !expiresAt || !active) return
+    if (!sessionId || !expiresAt || !active || !myId || !peerId) return
 
     let watchId: number | null = null
     let wakeLock: WakeLockSentinel | null = null
@@ -276,13 +282,11 @@ export function useLiveSearch(sessionId: string | undefined, expiresAt: string |
     }, 5_000)
 
     // ---------------------------------------------------------------- Canal
-    const channel = joinSessionChannel(sessionId, {
+    const channel = joinSessionChannel(sessionId, { myId, peerId }, {
       expiresAt,
       onJoined: () => {
         channel.sendHello() // l'autre renvoie sa dernière position
-        const last = lastSentRef.current
-        if (last) channel.sendPosition(last.payload)
-        else maybeSend()
+        if (!lastSentRef.current) maybeSend() // sinon, le canal renvoie la plus récente
       },
       onHello: () => {
         const last = lastSentRef.current
@@ -340,7 +344,7 @@ export function useLiveSearch(sessionId: string | undefined, expiresAt: string |
       channelRef.current = null
       controlsRef.current = null
     }
-  }, [sessionId, hasExpiry, active, patch])
+  }, [sessionId, hasExpiry, active, myId, peerId, patch])
 
   /** Toucher « Partager ma position » ou « Réessayer ». */
   const start = useCallback(() => controlsRef.current?.acquire(), [])

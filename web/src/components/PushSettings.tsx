@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { ApiError, sendTestNotification } from '../lib/api'
-import { enablePushNotifications, iosNeedsInstall, isIOS, pushSupported } from '../lib/push'
+import { enablePushNotifications, iosNeedsInstall, isIOS, PUSH_TIMEOUT_MESSAGE, pushSupported } from '../lib/push'
 import ui from '../pages/ui.module.css'
 import styles from './PushSettings.module.css'
 
@@ -38,13 +38,14 @@ export function PushSettings() {
       const result = await enablePushNotifications()
       if (result === 'enabled') return { tone: 'ok', text: 'Notifications activées sur cet appareil.' }
       if (result === 'denied') return null // le rappel « refusées » s'affiche
+      if (result === 'sw_timeout') return { tone: 'error', text: PUSH_TIMEOUT_MESSAGE }
       return { tone: 'error', text: 'Ce navigateur ne gère pas les notifications.' }
     })
 
   const test = () =>
     run(async () => {
       // Réenregistre l'abonnement au passage (il a pu être supprimé par le téléphone).
-      await enablePushNotifications()
+      if ((await enablePushNotifications()) === 'sw_timeout') return { tone: 'error', text: PUSH_TIMEOUT_MESSAGE }
       await sendTestNotification()
       return { tone: 'ok', text: 'Envoyée ! Elle doit arriver dans quelques secondes, même dans une autre appli.' }
     })

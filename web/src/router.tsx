@@ -1,5 +1,6 @@
 import { createBrowserRouter, Navigate } from 'react-router'
 import { RouteError } from './components/RouteError'
+import { UpdateManager } from './components/UpdateManager'
 import { TabLayout } from './layouts/TabLayout'
 import { CreditsPage, FriendSettingsPage, ProfileAvatarPage, SettingsPage } from './lazyPages'
 import AddFriend from './pages/AddFriend'
@@ -21,7 +22,12 @@ import { OnboardingGate } from './session/OnboardingGate'
 // Le lien d'invitation ouvre `/ajouter?u=<pseudo>&t=<jeton>`.
 export const router = createBrowserRouter([
   {
-    element: <OnboardingGate />,
+    element: (
+      <>
+        <UpdateManager />
+        <OnboardingGate />
+      </>
+    ),
     // Écran d'erreur Findly pour toute erreur de rendu (coupe aussi les partages de position).
     errorElement: <RouteError />,
     children: [

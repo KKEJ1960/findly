@@ -1,5 +1,5 @@
 import { useState, type Ref } from 'react'
-import { enablePushNotifications, iosNeedsInstall, pushSupported } from '../../lib/push'
+import { enablePushNotifications, iosNeedsInstall, PUSH_TIMEOUT_MESSAGE, pushSupported } from '../../lib/push'
 import styles from './Onboarding.module.css'
 import { Scene } from './Scene'
 
@@ -12,7 +12,7 @@ type Props = {
   finishError: string | null
 }
 
-type PushState = 'idle' | 'working' | 'denied' | 'failed'
+type PushState = 'idle' | 'working' | 'denied' | 'failed' | 'timeout'
 
 export function NotificationsStep({ headingRef, onFinish, finishing, finishError }: Props) {
   const [pushState, setPushState] = useState<PushState>('idle')
@@ -65,7 +65,7 @@ export function NotificationsStep({ headingRef, onFinish, finishing, finishError
     try {
       const result = await enablePushNotifications()
       if (result === 'enabled') onFinish('/')
-      else setPushState(result === 'denied' ? 'denied' : 'failed')
+      else setPushState(result === 'denied' ? 'denied' : result === 'sw_timeout' ? 'timeout' : 'failed')
     } catch (err) {
       console.error('Activation des notifications :', err)
       setPushState('failed')
@@ -88,6 +88,7 @@ export function NotificationsStep({ headingRef, onFinish, finishing, finishError
               Notifications refusées. Tu pourras les activer plus tard dans les réglages de ton navigateur.
             </p>
           )}
+          {pushState === 'timeout' && <p className={styles.alert}>{PUSH_TIMEOUT_MESSAGE}</p>}
           {pushState === 'failed' && (
             <p className={styles.alert}>Impossible d’activer les notifications pour l’instant. Tu pourras réessayer.</p>
           )}

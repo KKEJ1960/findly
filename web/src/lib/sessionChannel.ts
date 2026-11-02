@@ -14,6 +14,11 @@
 //   hello    : « je viens d'arriver » → l'autre renvoie sa dernière position ;
 //   paused   : « j'ai quitté l'écran » (veille, autre appli) → l'autre grise ma position ;
 //   signal   : dernier mètre, « flash » (écran qui clignote) ou « ring » (sonnerie) ;
+//
+// Chaque message porte `from` (identifiant de l'expéditeur) : seuls ceux de l'AUTRE
+// participant sont acceptés, jamais les miens (autre onglet, autre appareil, écho).
+// Rien ne part avant SUBSCRIBED : hors du canal, send() passerait par l'API REST, dont
+// les messages reviennent à l'expéditeur. La position la plus récente part à l'arrivée.
 //   status_changed : envoyé par la base (trigger broadcast_search_status).
 // =============================================================================
 
@@ -69,38 +74,51 @@ function parsePosition(payload: unknown): SharedPosition | null {
   return { lat: p.lat, lng: p.lng, precision: p.precision as Precision, accuracy, once: p.once === true }
 }
 
-export function joinSessionChannel(sessionId: string, handlers: Handlers) {
+export function joinSessionChannel(sessionId: string, identity: { myId: string; peerId: string }, handlers: Handlers) {
   const topic = `session:${sessionId}`
   for (const existing of supabase.getChannels()) {
     if (existing.topic === `realtime:${topic}`) void supabase.removeChannel(existing)
   }
 
   let stopped = false
+  let joined = false
+  /** Dernière position demandée : envoyée (ou renvoyée) à chaque arrivée sur le canal. */
+  let latestPosition: SharedPosition | null = null
+
+  const fromPeer = (payload: unknown) => (payload as { from?: unknown } | null)?.from === identity.peerId
 
   const channel = supabase
     .channel(topic, { config: { private: true, broadcast: { self: false } } })
     .on('broadcast', { event: 'position' }, ({ payload }) => {
-      if (stopped) return // règle 3 : rien après la fin
+      if (stopped || !fromPeer(payload)) return // règle 3 : rien après la fin ; jamais ma propre position
       const position = parsePosition(payload)
       if (position) handlers.onPosition(position)
     })
-    .on('broadcast', { event: 'hello' }, () => {
-      if (!stopped) handlers.onHello()
+    .on('broadcast', { event: 'hello' }, ({ payload }) => {
+      if (!stopped && fromPeer(payload)) handlers.onHello()
     })
-    .on('broadcast', { event: 'paused' }, () => {
-      if (!stopped) handlers.onPaused()
+    .on('broadcast', { event: 'paused' }, ({ payload }) => {
+      if (!stopped && fromPeer(payload)) handlers.onPaused()
     })
     .on('broadcast', { event: 'signal' }, ({ payload }) => {
       const kind = (payload as { kind?: string } | null)?.kind
-      if (!stopped && (kind === 'flash' || kind === 'ring')) handlers.onSignal(kind)
+      if (!stopped && fromPeer(payload) && (kind === 'flash' || kind === 'ring')) handlers.onSignal(kind)
     })
     .on('broadcast', { event: 'status_changed' }, ({ payload }) => {
       const status = String((payload as { status?: string }).status ?? '')
       handlers.onStatus(status)
       if (status !== 'active') stop()
     })
+  const broadcast = (event: string, payload: object) => {
+    if (stopped || !joined || channel.state !== 'joined') return
+    void channel.send({ type: 'broadcast', event, payload: { ...payload, from: identity.myId } })
+  }
+
   channel.subscribe((status) => {
-    if (status === 'SUBSCRIBED' && !stopped) handlers.onJoined()
+    joined = status === 'SUBSCRIBED'
+    if (!joined || stopped) return
+    handlers.onJoined()
+    if (latestPosition) broadcast('position', latestPosition)
   })
 
   let expiryTimer = setTimeout(stop, Math.max(0, new Date(handlers.expiresAt).getTime() - Date.now()))
@@ -118,20 +136,17 @@ export function joinSessionChannel(sessionId: string, handlers: Handlers) {
 
   return {
     sendPosition(position: SharedPosition) {
-      if (stopped) return
-      void channel.send({ type: 'broadcast', event: 'position', payload: position })
+      latestPosition = position
+      broadcast('position', position)
     },
     sendHello() {
-      if (stopped) return
-      void channel.send({ type: 'broadcast', event: 'hello', payload: {} })
+      broadcast('hello', {})
     },
     sendPaused() {
-      if (stopped) return
-      void channel.send({ type: 'broadcast', event: 'paused', payload: {} })
+      broadcast('paused', {})
     },
     sendSignal(kind: SignalKind) {
-      if (stopped) return
-      void channel.send({ type: 'broadcast', event: 'signal', payload: { kind } })
+      broadcast('signal', { kind })
     },
     /** Session prolongée : nouvelle échéance locale, sans quitter le canal. */
     setExpiry(expiresAt: string) {

@@ -39,7 +39,7 @@ export default function Request() {
 
   const live = isLive(details, now)
   const active = live && details?.session.status === 'active'
-  const sharing = useLiveSearch(sessionId, details?.session.expires_at, active)
+  const sharing = useLiveSearch(sessionId, details?.session.expires_at, active, userId, details?.peer.id)
 
   if (details === undefined) return <PageSkeleton />
   if (details && details.role === 'requester') return <Navigate to={`/recherche/${details.session.id}`} replace />

@@ -233,6 +233,8 @@ export default function Settings() {
             ))}
           </ul>
         </aside>
+
+        <p className={styles.version}>Version {__APP_VERSION__}</p>
       </main>
     </div>
   )

@@ -2,8 +2,19 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
+// Visible dans Paramètres : pour vérifier la version installée sur un téléphone.
+const buildDate = new Intl.DateTimeFormat('fr-FR', {
+  dateStyle: 'short',
+  timeStyle: 'short',
+  timeZone: 'Europe/Paris',
+}).format(new Date())
+const commit = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7)
+
 // https://vite.dev/config/
 export default defineConfig({
+  define: {
+    __APP_VERSION__: JSON.stringify(commit ? `${buildDate} · ${commit}` : buildDate),
+  },
   plugins: [
     react(),
     VitePWA({

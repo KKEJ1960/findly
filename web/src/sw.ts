@@ -1,10 +1,14 @@
 /// <reference lib="webworker" />
 // Service worker de Findly (vite-plugin-pwa, stratégie injectManifest).
 
+import { clientsClaim } from 'workbox-core'
 import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from 'workbox-precaching'
 import { NavigationRoute, registerRoute } from 'workbox-routing'
 
 declare let self: ServiceWorkerGlobalScope
+
+// À l'activation, ce service worker prend le contrôle des pages déjà ouvertes.
+clientsClaim()
 
 // Mise en cache des fichiers de l'app (liste injectée au build par vite-plugin-pwa).
 precacheAndRoute(self.__WB_MANIFEST)
