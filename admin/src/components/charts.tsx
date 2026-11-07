@@ -1,6 +1,6 @@
 import styles from './charts.module.css'
 
-/** Barres par jour, façon cartoon (contour sombre, sommets arrondis). */
+/** Barres par jour (sommets arrondis). */
 export function BarChart({ values, labels, color }: { values: number[]; labels: string[]; color: string }) {
   const max = Math.max(1, ...values)
   const width = 640
@@ -18,7 +18,7 @@ export function BarChart({ values, labels, color }: { values: number[]; labels: 
           const x = i * (bar + gap)
           return (
             <g key={i}>
-              <rect x={x} y={height - h} width={bar} height={h} rx={Math.min(6, bar / 2)} fill={v === 0 ? 'var(--surface-2)' : color} stroke="#000" strokeWidth={v === 0 ? 0 : 2}>
+              <rect x={x} y={height - h} width={bar} height={h} rx={Math.min(4, bar / 2)} fill={v === 0 ? 'var(--surface-2)' : color}>
                 <title>{`${labels[i]} : ${v}`}</title>
               </rect>
             </g>
@@ -35,7 +35,7 @@ export function BarChart({ values, labels, color }: { values: number[]; labels: 
   )
 }
 
-/** Jauge horizontale épaisse : vert, puis jaune à 50 %, rouge à 80 %. */
+/** Jauge horizontale : vert, puis jaune à 50 %, rouge à 80 % (trait des 80 %). */
 export function Gauge({ ratio }: { ratio: number }) {
   const r = Math.max(0, Math.min(1, ratio))
   const color = r >= 0.8 ? 'var(--danger)' : r >= 0.5 ? '#F2C94C' : 'var(--success)'

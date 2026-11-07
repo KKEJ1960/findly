@@ -1,62 +1,94 @@
-.list {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  margin: 18px 0;
-  padding: 0;
-  list-style: none;
-}
-
-.card {
-  padding: 12px 14px;
-}
-
-.summary {
+.toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  width: 100%;
+  margin-bottom: 14px;
+}
+
+.toolbar input[type='search'] {
+  flex: 1;
+  min-width: 220px;
+}
+
+.guests {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.guests input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+
+.note {
+  margin: -4px 0 12px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.table {
+  margin-top: 4px;
+}
+
+.sort {
+  padding: 0;
   border: 0;
   background: none;
-  text-align: left;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
   cursor: pointer;
+}
+
+.row {
+  cursor: pointer;
+}
+
+.row:hover td,
+.rowOpen td {
+  background: var(--surface-2);
 }
 
 .who {
   display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 140px;
-  color: var(--muted);
-  font-size: 14px;
-  font-weight: 600;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
 }
 
 .who strong {
-  color: var(--text);
-  font-family: var(--font-display);
-  font-size: 18px;
+  display: block;
+  font-weight: 800;
 }
 
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+.handle {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.detailRow td {
+  background: var(--bg);
 }
 
 .detail {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  margin-top: 14px;
-  padding-top: 14px;
-  border-top: 2px dashed var(--border);
+  padding: 6px 4px;
 }
 
 .facts {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
   gap: 10px;
   margin: 0;
 }
@@ -85,23 +117,18 @@
   gap: 6px;
 }
 
-.block .row,
-.block > div {
-  flex-wrap: nowrap;
-}
-
-.guests {
+.inline {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-top: 12px;
-  font-weight: 700;
-  cursor: pointer;
+  gap: 10px;
 }
 
-.guests input {
-  width: 20px;
-  height: 20px;
-  accent-color: var(--accent);
+/* Colonnes secondaires : seulement sur grand écran. */
+.desktop {
+  display: none;
+}
+
+@media (min-width: 760px) {
+  .desktop {
+    display: table-cell;
+  }
 }

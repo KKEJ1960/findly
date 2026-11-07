@@ -15,16 +15,19 @@ const SERIES: { id: Series; label: string; color: string }[] = [
   { id: 'places', label: 'Lieux plantés', color: '#F2C94C' },
 ]
 
+/** Chiffre clé : carte sobre, la petite illustration cartoon sert d'accent. */
 function Big({ value, label, hint, color, art }: { value: ReactNode; label: string; hint?: string; color: string; art?: StatArtName }) {
   return (
-    <div className={`${ui.sticker} ${ui.pop} ${styles.big}`} style={{ ['--c' as string]: color }}>
-      {art && (
-        <span className={styles.art}>
-          <StatArt name={art} size={48} />
-        </span>
-      )}
+    <div className={`${ui.sticker} ${ui.pop} ${styles.big}`}>
+      <span className={styles.bigTop}>
+        <span className={styles.label}>{label}</span>
+        {art && (
+          <span className={styles.art} style={{ ['--c' as string]: color }}>
+            <StatArt name={art} size={34} />
+          </span>
+        )}
+      </span>
       <span className={styles.value}>{value}</span>
-      <span className={styles.label}>{label}</span>
       {hint && <span className={styles.hint}>{hint}</span>}
     </div>
   )
@@ -48,6 +51,8 @@ export default function Dashboard({ onGo }: { onGo: (tab: Tab) => void }) {
   const o = data?.overview
   const ratios = o ? planRatios(o, data!.cloudinary) : {}
   const hot = PLANS.filter((p) => (ratios[p.id] ?? 0) >= WARN_RATIO)
+  // « Météo » de l'appli : ce qui demande ton attention.
+  const todo = (o && o.reports_pending > 0 ? 1 : 0) + hot.length
   const current = SERIES.find((s) => s.id === series)!
   const [today] = useState(() => new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }))
 
@@ -56,7 +61,14 @@ export default function Dashboard({ onGo }: { onGo: (tab: Tab) => void }) {
       <header className={ui.pageHead}>
         <div>
           <h1 className={ui.pageTitle}>Salut le boss 👋</h1>
-          <p className={ui.pageSub}>Findly, {today}</p>
+          <p className={ui.pageSub}>
+            Findly, {today}
+            {o && (
+              <span className={styles.weather} style={{ ['--c' as string]: todo === 0 ? 'var(--success)' : '#F2C94C' }}>
+                {todo === 0 ? '☀ Tout roule' : `⛅ ${todo} chose${todo > 1 ? 's' : ''} à regarder`}
+              </span>
+            )}
+          </p>
         </div>
         <button type="button" className={`${ui.button} ${ui.small} ${ui.mobileLogout}`} onClick={logout}>
           Se déconnecter

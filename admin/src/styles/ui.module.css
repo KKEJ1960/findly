@@ -1,4 +1,5 @@
-/* Findly Admin — composants dans la DA de Findly, effet « autocollant » cartoon. */
+/* Findly Admin — DA de Findly. Sobre pour les données (cartes plates, couleurs qui ont un sens),
+   cartoon pour les moments (connexion, mascotte, illustrations, réussites, actions importantes). */
 
 /* ------------------------------------------------------------------ Mise en page */
 .shell {
@@ -17,10 +18,10 @@
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   padding: 6px;
-  border: 2.5px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: 24px;
   background: var(--surface);
-  box-shadow: 0 5px 0 #000;
+  box-shadow: var(--shadow);
 }
 
 .navItem {
@@ -182,8 +183,20 @@
   }
 }
 
-/* ------------------------------------------------------------------ Autocollants */
+/* ------------------------------------------------------------------ Cartes */
+/* Carte sobre : fine bordure, pas d'ombre. --c (facultatif) colore un liseré à gauche
+   qui porte le sens : vert = ça va, jaune = à surveiller, rouge = action requise. */
 .sticker {
+  position: relative;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--c, var(--border));
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+/* Autocollant cartoon : réservé aux moments (connexion, réussite, mascotte). */
+.stickerFun {
   position: relative;
   padding: 16px;
   border: 2.5px solid var(--c, var(--border));
@@ -212,20 +225,49 @@
 /* ------------------------------------------------------------------ Boutons et champs */
 .button,
 .primary,
-.danger,
 .success {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 44px;
+  min-height: 42px;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 120ms ease, transform 80ms ease;
+}
+
+.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.success {
+  border-color: var(--success);
+  background: var(--success);
+  color: var(--on-accent);
+}
+
+/* Actions importantes et irréversibles (suspendre, supprimer, motif valable) :
+   style « autocollant » épais, pour qu'on ne clique jamais dessus par hasard. */
+.danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 42px;
   padding: 0 18px;
   border: 2.5px solid #000;
   border-radius: var(--r-button);
-  background: var(--surface-2);
-  color: var(--text);
+  background: var(--danger);
+  color: var(--on-accent);
   font-weight: 800;
-  text-decoration: none;
   box-shadow: 0 3px 0 #000;
   cursor: pointer;
   transition: transform 80ms ease, box-shadow 80ms ease;
@@ -233,25 +275,13 @@
 
 .button:active:not(:disabled),
 .primary:active:not(:disabled),
-.danger:active:not(:disabled),
 .success:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.danger:active:not(:disabled) {
   transform: translateY(3px);
   box-shadow: 0 0 0 #000;
-}
-
-.primary {
-  background: var(--accent);
-  color: var(--on-accent);
-}
-
-.danger {
-  background: var(--danger);
-  color: var(--on-accent);
-}
-
-.success {
-  background: var(--success);
-  color: var(--on-accent);
 }
 
 .button:disabled,
@@ -262,6 +292,12 @@
   cursor: default;
 }
 
+@media (hover: hover) and (pointer: fine) {
+  .button:not(:disabled):hover {
+    background: var(--border);
+  }
+}
+
 .small {
   min-height: 36px;
   padding: 0 14px;
@@ -270,10 +306,10 @@
 
 .input {
   width: 100%;
-  min-height: 50px;
-  padding: 0 16px;
-  border: 2.5px solid var(--border);
-  border-radius: 16px;
+  min-height: 46px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
   background: var(--surface);
   color: var(--text);
   font-size: 16px;
@@ -308,7 +344,7 @@ textarea.input {
 
 .error {
   padding: 12px 14px;
-  border: 2px solid var(--danger);
+  border: 1px solid var(--danger);
   border-radius: 14px;
   color: var(--danger);
   font-weight: 700;
@@ -316,7 +352,7 @@ textarea.input {
 
 .ok {
   padding: 12px 14px;
-  border: 2px solid var(--success);
+  border: 1px solid var(--success);
   border-radius: 14px;
   color: var(--success);
   font-weight: 700;
@@ -326,9 +362,9 @@ textarea.input {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 26px;
-  padding: 0 10px;
-  border: 2px solid var(--c, var(--border));
+  min-height: 24px;
+  padding: 0 9px;
+  border: 1px solid var(--c, var(--border));
   border-radius: var(--r-button);
   color: var(--c, var(--muted));
   font-size: 12px;
@@ -343,9 +379,9 @@ textarea.input {
 }
 
 .tab {
-  min-height: 38px;
-  padding: 0 16px;
-  border: 2.5px solid var(--border);
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
   border-radius: var(--r-button);
   background: var(--surface);
   color: var(--muted);
@@ -364,25 +400,81 @@ textarea.input {
   align-items: center;
   gap: 10px;
   padding: 32px 16px;
-  border: 2.5px dashed var(--border);
-  border-radius: 22px;
+  border: 1.5px dashed var(--border);
+  border-radius: 18px;
   color: var(--muted);
   font-weight: 700;
   text-align: center;
 }
 
+/* La mascotte des états vides fait un petit clin d'œil (balancement). */
 .empty img {
   width: 110px;
+  animation: kf-wink 2.6s ease-in-out infinite;
+  transform-origin: 50% 100%;
+}
+
+@keyframes kf-wink {
+  0%,
+  70%,
+  100% {
+    transform: rotate(0);
+  }
+  78% {
+    transform: rotate(-8deg);
+  }
+  88% {
+    transform: rotate(6deg);
+  }
 }
 
 /* ------------------------------------------------------------------ Apparition */
 .pop {
-  animation: kf-pop 480ms cubic-bezier(0.2, 1.5, 0.4, 1) both;
+  animation: kf-pop 320ms ease-out both;
 }
 
 @keyframes kf-pop {
   from {
     opacity: 0;
-    transform: scale(0.85) translateY(10px);
+    transform: translateY(6px);
   }
+}
+
+/* ------------------------------------------------------------------ Tableaux */
+.table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  font-size: 14px;
+}
+
+.table th {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.table tr:last-child td {
+  border-bottom: 0;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }

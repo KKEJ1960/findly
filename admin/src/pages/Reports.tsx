@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Celebrate } from '../components/Celebrate'
 import { ago, call, errorText, REASON_LABEL, type AdminReport } from '../lib/api'
 import ui from '../styles/ui.module.css'
 import styles from './Reports.module.css'
@@ -41,15 +42,21 @@ export default function Reports() {
   const [busy, setBusy] = useState<string | null>(null)
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null)
   const [reasons, setReasons] = useState<Record<string, string>>({})
+  const [party, setParty] = useState(false)
 
-  const load = useCallback(() => {
-    call<AdminReport[]>('reports', { status })
-      .then((r) => {
-        setReports(r)
-        setError(null)
-      })
-      .catch((err) => setError(errorText(err)))
-  }, [status])
+  const load = useCallback(
+    (afterAction = false) => {
+      call<AdminReport[]>('reports', { status })
+        .then((r) => {
+          // Dernier signalement traité : petite récompense.
+          if (afterAction && status === 'pending' && r.length === 0) setParty(true)
+          setReports(r)
+          setError(null)
+        })
+        .catch((err) => setError(errorText(err)))
+    },
+    [status],
+  )
 
   useEffect(() => {
     load()
@@ -61,7 +68,8 @@ export default function Reports() {
     try {
       await action()
       setNotice({ ok: true, text: ok })
-      load()
+      load(true)
+      window.dispatchEvent(new Event('admin:changed'))
     } catch (err) {
       setNotice({ ok: false, text: errorText(err) })
     } finally {
@@ -94,6 +102,7 @@ export default function Reports() {
           ))}
         </div>
       </header>
+      {party && <Celebrate text="Tout est traité !" onDone={() => setParty(false)} />}
       {error && <p className={ui.error}>{error}</p>}
       {notice && <p className={notice.ok ? ui.ok : ui.error}>{notice.text}</p>}
 

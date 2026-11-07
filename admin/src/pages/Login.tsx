@@ -27,7 +27,7 @@ export default function Login() {
 
   return (
     <main className={styles.page}>
-      <form className={`${ui.sticker} ${ui.pop} ${styles.card}`} style={{ ['--c' as string]: '#FF5A1F' }} onSubmit={(e) => void submit(e)}>
+      <form className={`${ui.stickerFun} ${ui.pop} ${styles.card}`} style={{ ['--c' as string]: '#FF5A1F' }} onSubmit={(e) => void submit(e)}>
         <img src="/mascotte.webp" alt="" className={styles.mascot} width={120} height={120} />
         <h1 className={styles.title}>
           Findly <span className={styles.tag}>admin</span>

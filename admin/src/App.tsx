@@ -47,7 +47,12 @@ export default function App() {
         .catch(() => {})
     void load()
     const timer = setInterval(() => void load(), 60_000)
-    return () => clearInterval(timer)
+    // Une page a traité quelque chose (signalement…) : pastille mise à jour tout de suite.
+    window.addEventListener('admin:changed', load)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('admin:changed', load)
+    }
   }, [signedIn, tab])
 
   if (!signedIn) return <Login />
