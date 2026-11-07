@@ -154,10 +154,11 @@ export default function Users() {
   const [limit, setLimit] = useState(PAGE)
   const [error, setError] = useState<string | null>(null)
   const [version, setVersion] = useState(0)
+  const [guests, setGuests] = useState(false)
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      call<AdminUser[]>('users', { query, limit })
+      call<AdminUser[]>('users', { query, limit, includeGuests: guests })
         .then((list) => {
           setUsers(list)
           setTotal(list[0]?.total_count ?? 0)
@@ -166,14 +167,16 @@ export default function Users() {
         .catch((err) => setError(errorText(err)))
     }, 300)
     return () => clearTimeout(timer)
-  }, [query, limit, version])
+  }, [query, limit, version, guests])
 
   return (
     <>
       <header className={ui.pageHead}>
         <div>
           <h1 className={ui.pageTitle}>Comptes</h1>
-          <p className={ui.pageSub}>{users ? `${total} compte${total > 1 ? 's' : ''}` : 'Chargement…'} · les plus signalés en premier</p>
+          <p className={ui.pageSub}>
+            {users ? `${total} ${guests ? 'comptes et invités' : `vrai${total > 1 ? 's' : ''} compte${total > 1 ? 's' : ''}`}` : 'Chargement…'} · les plus signalés en premier
+          </p>
         </div>
       </header>
       <input
@@ -187,6 +190,18 @@ export default function Users() {
         }}
         autoComplete="off"
       />
+      <label className={styles.guests}>
+        <input
+          type="checkbox"
+          checked={guests}
+          onChange={(e) => {
+            setGuests(e.target.checked)
+            setLimit(PAGE)
+          }}
+        />
+        Afficher aussi les invités
+        <span className={ui.muted}> (comptes anonymes d’avant l’inscription, supprimés après 7 jours d’inactivité)</span>
+      </label>
       {error && <p className={ui.error}>{error}</p>}
       {users && users.length === 0 && (
         <div className={ui.empty} style={{ marginTop: 16 }}>

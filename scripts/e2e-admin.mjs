@@ -148,12 +148,24 @@ await step(2, "Connexion à l'administration", async (check) => {
     assert(r.status === 200 && r.data.token, `${r.status} ${r.data.error}`);
     ctx.token = r.data.token;
     const hours = (r.data.expiresAt - Date.now()) / 3600_000;
-    assert(hours > 7.9 && hours <= 8, `${hours.toFixed(2)} h`);
+    // Petite marge : l'horloge du serveur peut avoir quelques secondes d'avance.
+    assert(hours > 7.9 && hours < 8.1, `${hours.toFixed(2)} h`);
   });
   await check("2e. tableau de bord : chiffres, sans position", async () => {
     const r = await admin("overview", {}, ctx.token);
     assert(r.status === 200 && r.data.overview.users_total > 0 && typeof r.data.overview.db_bytes === "number", JSON.stringify(r.data).slice(0, 120));
     assert(!JSON.stringify(r.data).match(/"(lat|lng)"/), "des coordonnées sont renvoyées");
+  });
+  await check("2g. invités masqués par défaut, visibles avec la case", async () => {
+    const guest = createClient(URL_, ANON, opts);
+    const { data, error } = await guest.auth.signInAnonymously();
+    assert(!error, describeError(error));
+    ctx.guestId = data.user.id;
+    const without = await admin("users", { limit: 200 }, ctx.token);
+    assert(without.status === 200 && without.data.every((u) => !u.is_anonymous), "des invités sont listés par défaut");
+    const withGuests = await admin("users", { limit: 200, includeGuests: true }, ctx.token);
+    assert(withGuests.data.some((u) => u.is_anonymous), "aucun invité avec la case cochée");
+    await service.auth.admin.deleteUser(ctx.guestId);
   });
   await check("2f. liste des comptes : A en tête (signalé)", async () => {
     const r = await admin("users", { query: suffix }, ctx.token);

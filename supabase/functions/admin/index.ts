@@ -108,6 +108,8 @@ async function handle(action: string, body: Record<string, unknown>): Promise<un
         p_query: typeof body.query === "string" ? body.query.slice(0, 80) : null,
         p_limit: Number(body.limit) || 50,
         p_offset: Number(body.offset) || 0,
+        // Invités (comptes anonymes d'avant l'inscription) masqués par défaut.
+        p_include_guests: body.includeGuests === true,
       });
     case "reports":
       return rpc("admin_list_reports", { p_status: typeof body.status === "string" ? body.status : null });
