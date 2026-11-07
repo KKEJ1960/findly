@@ -17,7 +17,15 @@ cleanupOutdatedCaches()
 // Navigation hors ligne : toutes les routes de l'app servent index.html.
 registerRoute(new NavigationRoute(createHandlerBoundToURL('index.html')))
 
-// Mise à jour à la demande de la page (registerType « prompt »).
+// Nouvelle version : elle prend la main dès son installation, sans attendre l'accord de la
+// page. Sinon, une page d'une ancienne version (qui ne sait pas demander la mise à jour)
+// resterait bloquée jusqu'à la fermeture complète de l'app. La page (lib/pwaUpdate.ts)
+// recharge ensuite au bon moment : tout de suite, ou après une recherche active.
+self.addEventListener('install', () => {
+  void self.skipWaiting()
+})
+
+// Mise à jour demandée par la page (bouton « Mettre à jour »).
 self.addEventListener('message', (event) => {
   if (event.data?.type === 'SKIP_WAITING') void self.skipWaiting()
 })

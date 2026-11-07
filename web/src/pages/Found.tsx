@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { Avatar } from '../components/Avatar'
-import { Illustration } from '../components/Illustration'
+import { PinIcon } from '../components/icons'
 import { PageSkeleton } from '../components/PageSkeleton'
 import { useSearchDetails } from '../hooks/useSearchDetails'
 import { listMyFriends } from '../lib/api'
@@ -60,24 +60,38 @@ export default function Found() {
         ))}
       </div>
 
-      <Illustration name="found" className={styles.image} width={240} height={240} />
-      <h1 className={styles.title}>Retrouvés !</h1>
-
-      <div className={styles.pair}>
-        {me && (
-          <Avatar name={me.display_name} color={me.avatar_color} config={me.avatar_config} onboarded={me.onboarded} size="xl" me expression="joyful" />
-        )}
-        {details && (
-          <Avatar
-            name={details.peer.display_name}
-            color={details.peer.avatar_color}
-            config={details.peer.avatar_config}
-            onboarded={details.peer.onboarded}
-            size="xl"
-            expression="joyful"
-          />
-        )}
+      {/* Les deux avatars créés par les utilisateurs se rejoignent au centre. */}
+      <div className={styles.meet} role="img" aria-label={`Toi et ${name}, enfin réunis`}>
+        <span className={styles.burst} aria-hidden="true" />
+        <span className={styles.sparks} aria-hidden="true">
+          {Array.from({ length: 8 }, (_, i) => (
+            <span key={i} style={{ transform: `rotate(${i * 45}deg)` }} />
+          ))}
+        </span>
+        <span className={styles.pin} aria-hidden="true">
+          <PinIcon size={40} />
+        </span>
+        <span className={`${styles.person} ${styles.left}`}>
+          {me && (
+            <Avatar name={me.display_name} color={me.avatar_color} config={me.avatar_config} onboarded={me.onboarded} size="xl" me expression="joyful" />
+          )}
+          <span className={styles.who}>Toi</span>
+        </span>
+        <span className={`${styles.person} ${styles.right}`}>
+          {details && (
+            <Avatar
+              name={details.peer.display_name}
+              color={details.peer.avatar_color}
+              config={details.peer.avatar_config}
+              onboarded={details.peer.onboarded}
+              size="xl"
+              expression="joyful"
+            />
+          )}
+          <span className={styles.who}>{name}</span>
+        </span>
       </div>
+      <h1 className={styles.title}>Retrouvés !</h1>
 
       <p className={styles.text}>
         {count !== null && count > 0

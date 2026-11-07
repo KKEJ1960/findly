@@ -11,19 +11,9 @@
   text-align: center;
 }
 
-.image {
-  width: min(240px, 62vw);
-  height: auto;
-}
-
 .title {
   font-size: 44px;
   letter-spacing: -0.03em;
-}
-
-.pair {
-  display: flex;
-  gap: 18px;
 }
 
 .text {
@@ -78,5 +68,230 @@
 @media (prefers-reduced-motion: reduce) {
   .confetti {
     display: none;
+  }
+}
+
+/* ------------------------------------------------------------------ La rencontre
+   État final par défaut (animations réduites : on le voit directement). */
+.meet {
+  position: relative;
+  width: 320px;
+  height: 236px;
+}
+
+.person {
+  position: absolute;
+  top: 66px;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 120px;
+  margin-left: -60px;
+}
+
+.person > :first-child {
+  transform: scale(1.25);
+}
+
+.left {
+  transform: translateX(-68px);
+}
+
+.right {
+  transform: translateX(68px);
+}
+
+.who {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.pin {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  z-index: 2;
+  color: var(--accent);
+  transform: translateX(-50%);
+}
+
+.burst {
+  position: absolute;
+  top: 66px;
+  left: 50%;
+  width: 120px;
+  height: 120px;
+  margin-left: -60px;
+  border: 3px solid var(--accent);
+  border-radius: 50%;
+  opacity: 0;
+}
+
+.sparks {
+  position: absolute;
+  top: 126px;
+  left: 50%;
+  width: 0;
+  height: 0;
+}
+
+.sparks span {
+  position: absolute;
+  top: -2px;
+  left: 0;
+  width: 18px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--accent);
+  opacity: 0;
+  transform-origin: 0 50%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* 1. Ils arrivent chacun de leur côté, en sautillant. 2. Petit « check » au centre. */
+  .left {
+    animation:
+      kf-arrive-left 1100ms ease-in-out both,
+      kf-bump-left 300ms ease-out 1100ms both;
+  }
+
+  .right {
+    animation:
+      kf-arrive-right 1100ms ease-in-out both,
+      kf-bump-right 300ms ease-out 1100ms both;
+  }
+
+  /* 3. Éclat et étincelles au moment du « check » (invisibles avant). */
+  .burst {
+    animation: kf-burst 700ms ease-out 1180ms forwards;
+  }
+
+  .sparks span {
+    animation: kf-spark 650ms ease-out 1200ms forwards;
+  }
+
+  /* 4. L'épingle Findly apparaît au-dessus d'eux, puis flotte. */
+  .pin {
+    animation:
+      kf-pin-pop 500ms cubic-bezier(0.3, 1.6, 0.5, 1) 1250ms both,
+      kf-float 2.6s ease-in-out 1800ms infinite;
+  }
+
+  .who {
+    animation: kf-fade-up 400ms ease-out 1450ms both;
+  }
+}
+
+@keyframes kf-arrive-left {
+  0% {
+    opacity: 0;
+    transform: translateX(-230px) translateY(0) rotate(-10deg);
+  }
+  15% {
+    opacity: 1;
+  }
+  30% {
+    transform: translateX(-180px) translateY(-18px) rotate(-4deg);
+  }
+  55% {
+    transform: translateX(-120px) translateY(0) rotate(4deg);
+  }
+  78% {
+    transform: translateX(-84px) translateY(-10px) rotate(-2deg);
+  }
+  100% {
+    transform: translateX(-68px) translateY(0) rotate(0);
+  }
+}
+
+@keyframes kf-arrive-right {
+  0% {
+    opacity: 0;
+    transform: translateX(230px) translateY(0) rotate(10deg);
+  }
+  15% {
+    opacity: 1;
+  }
+  30% {
+    transform: translateX(180px) translateY(-18px) rotate(4deg);
+  }
+  55% {
+    transform: translateX(120px) translateY(0) rotate(-4deg);
+  }
+  78% {
+    transform: translateX(84px) translateY(-10px) rotate(2deg);
+  }
+  100% {
+    transform: translateX(68px) translateY(0) rotate(0);
+  }
+}
+
+@keyframes kf-bump-left {
+  45% {
+    transform: translateX(-56px) rotate(5deg);
+  }
+  to {
+    transform: translateX(-68px);
+  }
+}
+
+@keyframes kf-bump-right {
+  45% {
+    transform: translateX(56px) rotate(-5deg);
+  }
+  to {
+    transform: translateX(68px);
+  }
+}
+
+@keyframes kf-burst {
+  from {
+    opacity: 0.9;
+    transform: scale(0.2);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+
+@keyframes kf-spark {
+  from {
+    opacity: 1;
+    translate: 24px 0;
+    scale: 0.4 1;
+  }
+  to {
+    opacity: 0;
+    translate: 78px 0;
+    scale: 1 1;
+  }
+}
+
+@keyframes kf-pin-pop {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(30px) scale(0);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0) scale(1);
+  }
+}
+
+@keyframes kf-float {
+  50% {
+    transform: translateX(-50%) translateY(-6px);
+  }
+}
+
+@keyframes kf-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
   }
 }
