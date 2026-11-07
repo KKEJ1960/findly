@@ -41,6 +41,7 @@ export type RouteErrorCode =
   | 'rate_limited'
   | 'search_not_active'
   | 'place_not_found'
+  | 'feature_disabled'
   | 'route_unavailable'
   | 'transit_outside_idf'
   | 'provider_quota'
@@ -61,6 +62,7 @@ export const ROUTE_ERROR_TEXT: Record<RouteErrorCode, string> = {
   rate_limited: 'Trop de calculs d’itinéraire cette heure-ci. Réessaie un peu plus tard.',
   search_not_active: 'La recherche est terminée.',
   place_not_found: 'Ce lieu n’est plus accessible.',
+  feature_disabled: 'Les itinéraires sont momentanément indisponibles. Utilise « Autre appli ».',
   route_unavailable: 'Pas d’itinéraire trouvé pour ce mode (trop loin ou inaccessible).',
   transit_outside_idf: 'Les transports sont calculés par ton appli GPS.',
   provider_quota: 'Le service d’itinéraires est saturé. Réessaie dans un moment.',

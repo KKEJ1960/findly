@@ -8,7 +8,9 @@
   "scripts": {
     "test:e2e": "node scripts/e2e-test.mjs",
     "prepare": "husky",
-    "test:lieux": "node scripts/e2e-lieux.mjs"
+    "test:lieux": "node scripts/e2e-lieux.mjs",
+    "admin:secrets": "node scripts/admin-secrets.mjs",
+    "test:admin": "node scripts/e2e-admin.mjs"
   },
   "devDependencies": {
     "@supabase/supabase-js": "^2.118.0",

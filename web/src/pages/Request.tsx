@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { Avatar } from '../components/Avatar'
+import { ReportForm } from '../components/ReportForm'
 import { SignalOverlay } from '../components/SignalOverlay'
 import { PageSkeleton } from '../components/PageSkeleton'
 import { useLiveSearch } from '../hooks/useLiveSearch'
@@ -36,6 +37,7 @@ export default function Request() {
   const [busy, setBusy] = useState<'accept' | 'refuse' | 'stop' | 'block' | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [confirmBlock, setConfirmBlock] = useState(false)
+  const [reporting, setReporting] = useState(false)
 
   const live = isLive(details, now)
   const active = live && details?.session.status === 'active'
@@ -214,10 +216,22 @@ export default function Request() {
               Annuler
             </button>
           </>
+        ) : reporting ? (
+          <ReportForm
+            userId={details.peer.id}
+            name={name}
+            onCancel={() => setReporting(false)}
+            onDone={(blocked) => (blocked ? navigate('/', { replace: true }) : setReporting(false))}
+          />
         ) : (
-          <button type="button" className={`${styles.link} ${styles.danger}`} onClick={() => setConfirmBlock(true)}>
-            Bloquer
-          </button>
+          <span className={styles.inlineLinks}>
+            <button type="button" className={`${styles.link} ${styles.danger}`} onClick={() => setConfirmBlock(true)}>
+              Bloquer
+            </button>
+            <button type="button" className={styles.link} onClick={() => setReporting(true)}>
+              Signaler
+            </button>
+          </span>
         )}
       </div>
     </main>

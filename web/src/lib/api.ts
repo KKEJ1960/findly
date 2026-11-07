@@ -4,6 +4,7 @@
 import type { PostgrestError } from '@supabase/supabase-js'
 import type {
   MyFriendRow,
+  ReportReason,
   ProfileRow,
   PublicProfileRow,
   SearchSessionRow,
@@ -68,6 +69,9 @@ export type ApiErrorCode =
   | 'username_taken'
   | 'places_limit'
   | 'place_not_found'
+  | 'account_suspended'
+  | 'cannot_report_self'
+  | 'feature_disabled'
 
 const API_ERROR_CODES: ReadonlySet<string> = new Set<ApiErrorCode>([
   'not_authenticated',
@@ -96,6 +100,9 @@ const API_ERROR_CODES: ReadonlySet<string> = new Set<ApiErrorCode>([
   'username_taken',
   'places_limit',
   'place_not_found',
+  'account_suspended',
+  'cannot_report_self',
+  'feature_disabled',
 ])
 
 export class ApiError extends Error {
@@ -461,6 +468,16 @@ export async function getMySettings(userId: string): Promise<UserSettingsRow> {
 /** Enregistre immédiatement un ou plusieurs réglages ; renvoie la ligne à jour. */
 export async function updateMySettings(userId: string, patch: UserSettingsUpdate): Promise<UserSettingsRow> {
   return unwrap(await supabase.from('user_settings').update(patch).eq('user_id', userId).select('*').single())
+}
+
+// -----------------------------------------------------------------------------
+// Signalements
+// -----------------------------------------------------------------------------
+export type { ReportReason } from './database.types'
+
+/** Signale un compte à l'équipe de Findly (la personne n'est jamais prévenue). */
+export async function reportUser(userId: string, reason: ReportReason, details?: string | null, placeId?: string | null): Promise<void> {
+  unwrap(await supabase.rpc('report_user', { p_user_id: userId, p_reason: reason, p_details: details?.trim() || null, p_place_id: placeId ?? null }))
 }
 
 // -----------------------------------------------------------------------------

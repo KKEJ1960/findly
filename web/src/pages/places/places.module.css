@@ -768,3 +768,17 @@
     transform: rotate(0) translateY(-2px);
   }
 }
+
+.reportLink {
+  align-self: center;
+  min-height: var(--tap);
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}

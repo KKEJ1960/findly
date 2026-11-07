@@ -4,6 +4,7 @@ import { Avatar } from '../../components/Avatar'
 import { Fanion } from '../../components/Fanion'
 import { ChevronLeftIcon } from '../../components/icons'
 import { PageSkeleton } from '../../components/PageSkeleton'
+import { ReportForm } from '../../components/ReportForm'
 import { SharePlaceSheet } from '../../components/SharePlaceSheet'
 import { Sheet } from '../../components/Sheet'
 import { usePlacePhotos } from '../../hooks/usePlacePhotos'
@@ -56,6 +57,7 @@ function Detail({ place }: { place: Place }) {
   const [confirmDelete, setConfirmDelete] = useState(false)
   const photo = usePlacePhotos(place.photo_public_id ? [place] : null)[place.id] ?? null
   const [shareOpen, setShareOpen] = useState(false)
+  const [reportOpen, setReportOpen] = useState(false)
   const [owner, setOwner] = useState<PlaceOwner | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -159,9 +161,14 @@ function Detail({ place }: { place: Place }) {
             </button>
           </div>
         ) : (
-          <button type="button" className={`${ui.secondary} ${ui.full}`} disabled={busy} onClick={() => void saveCopy()}>
-            {busy ? 'Enregistrement…' : 'Enregistrer dans mon carnet'}
-          </button>
+          <>
+            <button type="button" className={`${ui.secondary} ${ui.full}`} disabled={busy} onClick={() => void saveCopy()}>
+              {busy ? 'Enregistrement…' : 'Enregistrer dans mon carnet'}
+            </button>
+            <button type="button" className={styles.reportLink} onClick={() => setReportOpen(true)}>
+              Signaler ce lieu
+            </button>
+          </>
         )}
         {error && (
           <p className={ui.error} role="alert">
@@ -171,6 +178,17 @@ function Detail({ place }: { place: Place }) {
       </div>
 
       <BadgeWatcher userId={session.user?.id ?? null} />
+      {!mine && (
+        <Sheet open={reportOpen} title="Signaler ce lieu" onClose={() => setReportOpen(false)}>
+          <ReportForm
+            userId={place.user_id}
+            name={owner ? firstName(owner.display_name) : 'cette personne'}
+            placeId={place.id}
+            onCancel={() => setReportOpen(false)}
+            onDone={(blocked) => (blocked ? navigate('/lieux', { replace: true }) : setReportOpen(false))}
+          />
+        </Sheet>
+      )}
       {mine && <SharePlaceSheet open={shareOpen} place={place} userId={session.user?.id ?? null} onClose={() => setShareOpen(false)} />}
 
       <Sheet open={confirmDelete} title="Supprimer ce lieu ?" onClose={() => setConfirmDelete(false)}>

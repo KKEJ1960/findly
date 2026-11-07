@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { Avatar } from '../components/Avatar'
 import { PageHeader } from '../components/PageHeader'
+import { ReportForm } from '../components/ReportForm'
 import { Sheet } from '../components/Sheet'
 import { Switch } from '../components/Switch'
 import { useFriendRequestCount } from '../hooks/useFriendRequestCount'
@@ -116,7 +117,7 @@ export default function Friends() {
   )
 }
 
-type Confirm = 'remove' | 'block' | null
+type Confirm = 'remove' | 'block' | 'report' | null
 
 /** Options d'un ami : recherche sans demander, supprimer, bloquer (avec confirmation). */
 function FriendMenu({ friend, onClose, onChanged }: { friend: Friend | null; onClose: () => void; onChanged: () => void }) {
@@ -191,8 +192,21 @@ function FriendMenu({ friend, onClose, onChanged }: { friend: Friend | null; onC
             <button type="button" className={ui.danger} onClick={() => setConfirm('block')}>
               Bloquer
             </button>
+            <button type="button" className={ui.secondary} onClick={() => setConfirm('report')}>
+              Signaler
+            </button>
           </div>
         </>
+      ) : confirm === 'report' ? (
+        <ReportForm
+          userId={friend.id}
+          name={name}
+          onCancel={() => setConfirm(null)}
+          onDone={(blocked) => {
+            if (blocked) onChanged()
+            close()
+          }}
+        />
       ) : (
         <>
           <p>

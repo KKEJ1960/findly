@@ -23,6 +23,9 @@ export type ProfileRow = {
   username: string | null
   /** Bio facultative (150 caractères max), visible par les amis. */
   bio: string | null
+  /** Compte suspendu par l'administration (après des signalements validés). */
+  suspended_at?: string | null
+  suspended_reason?: string | null
   created_at: string
   updated_at: string
 }
@@ -154,6 +157,18 @@ export type UserStatsRow = {
 
 export type PlaceVisitRow = { id: number; place_id: string; visited_at: string }
 
+export type ReportReason = 'harcelement' | 'faux_profil' | 'contenu_inapproprie' | 'spam' | 'danger' | 'autre'
+
+/** Réglages publics de l'appli (message d'information, fonctions coupées). */
+export type AppConfigRow = {
+  id: boolean
+  notice_message: string | null
+  notice_level: 'info' | 'warning'
+  photos_enabled: boolean
+  routes_enabled: boolean
+  updated_at: string
+}
+
 export type Database = {
   public: {
     Tables: {
@@ -202,6 +217,12 @@ export type Database = {
       place_shares: {
         Row: PlaceShareRow
         Insert: { place_id: string; shared_with: string }
+        Update: never
+        Relationships: []
+      }
+      app_config: {
+        Row: AppConfigRow
+        Insert: never
         Update: never
         Relationships: []
       }
@@ -310,6 +331,11 @@ export type Database = {
       route_access: {
         Args: { p_session_id: string; p_consume?: boolean }
         Returns: boolean
+      }
+      /** Signaler un compte (10 par jour). */
+      report_user: {
+        Args: { p_user_id: string; p_reason: ReportReason; p_details?: string | null; p_place_id?: string | null }
+        Returns: undefined
       }
       /** Ajoute un trajet guidé (mètres, plafonné) aux statistiques. */
       add_guided_trip: {

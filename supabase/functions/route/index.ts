@@ -155,6 +155,8 @@ async function checkAccess(authorization: string, access: RouteAccess, consume: 
   if (error.message === "rate_limited") throw new Failure(429, "rate_limited");
   if (error.message === "search_not_active") throw new Failure(403, "search_not_active");
   if (error.message === "place_not_found") throw new Failure(403, "place_not_found");
+  // Coupé depuis l'administration (quota gratuit presque atteint).
+  if (error.message === "feature_disabled") throw new Failure(503, "feature_disabled");
   if (error.message === "not_authenticated" || error.message === "account_required") throw new Failure(401, error.message);
   console.error(`[route] route_access : ${error.code ?? "erreur"}`);
   throw new Failure(403, "forbidden");

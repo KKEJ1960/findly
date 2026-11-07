@@ -427,6 +427,11 @@ verify_jwt = true
 [functions.place-photo]
 verify_jwt = false
 
+# Administration : la session de l'administrateur est vérifiée DANS la fonction
+# (mot de passe → jeton signé). Aucun compte Supabase n'est utilisé.
+[functions.admin]
+verify_jwt = false
+
 # Modèles d'email avec code à 6 chiffres ({{ .Token }}), en local.
 # Sur le projet hébergé : copier le contenu de ces fichiers dans le dashboard.
 [auth.email.template.confirmation]

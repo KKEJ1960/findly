@@ -487,3 +487,9 @@
     text-align: center;
   }
 }
+
+.inlineLinks {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+}

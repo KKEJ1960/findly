@@ -10,7 +10,7 @@ export const MAX_PHOTO_BYTES = 10 * 1024 * 1024
 
 export type PhotoUrls = { thumb: string; display: string; original: string }
 
-export type PhotoErrorCode = 'too_big' | 'not_image' | 'heic_unsupported' | 'rate_limited' | 'place_not_found' | 'network' | 'unknown'
+export type PhotoErrorCode = 'too_big' | 'not_image' | 'heic_unsupported' | 'rate_limited' | 'place_not_found' | 'feature_disabled' | 'network' | 'unknown'
 
 export const PHOTO_ERROR_TEXT: Record<PhotoErrorCode, string> = {
   too_big: 'Photo trop lourde (max 10 Mo)',
@@ -18,6 +18,7 @@ export const PHOTO_ERROR_TEXT: Record<PhotoErrorCode, string> = {
   heic_unsupported: 'Ce navigateur ne sait pas lire les photos HEIC. Choisis une photo en JPEG.',
   rate_limited: 'Trop de photos envoyées aujourd’hui (30 par jour). Réessaie demain.',
   place_not_found: 'Ce lieu n’existe plus.',
+  feature_disabled: 'Les photos sont momentanément désactivées. Ton lieu est bien enregistré.',
   network: 'L’envoi a échoué (connexion ?). Réessaie.',
   unknown: 'L’envoi de la photo a échoué. Réessaie.',
 }
@@ -38,7 +39,7 @@ async function invoke<T>(body: Record<string, unknown>): Promise<T> {
   if (error instanceof FunctionsHttpError) {
     try {
       const reason = String(((await error.context.json()) as { error?: string }).error ?? '')
-      if (reason === 'rate_limited' || reason === 'place_not_found') code = reason
+      if (reason === 'rate_limited' || reason === 'place_not_found' || reason === 'feature_disabled') code = reason
     } catch {
       // réponse illisible
     }

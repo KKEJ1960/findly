@@ -2,6 +2,8 @@ import { Navigate, Outlet, useLocation } from 'react-router'
 import { AppFrame } from '../components/AppFrame'
 import { IncomingSearchBanner } from '../components/IncomingSearchBanner'
 import { InstallBanner } from '../components/InstallBanner'
+import { NoticeBanner } from '../components/NoticeBanner'
+import { SuspendedScreen } from '../components/SuspendedScreen'
 import { ONBOARDING_ENABLED } from '../config'
 import { useSession } from './useSession'
 
@@ -36,6 +38,15 @@ export function OnboardingGate() {
     )
   }
 
+  // Compte suspendu par l'administration (après des signalements validés).
+  if (session.profile.suspended_at) {
+    return (
+      <AppFrame withNav={false}>
+        <SuspendedScreen reason={session.profile.suspended_reason ?? null} />
+      </AppFrame>
+    )
+  }
+
   const onOnboarding = pathname === ONBOARDING_PATH
   if (!session.profile.onboarded && !onOnboarding && !isOpenPath(pathname)) {
     return <Navigate to={ONBOARDING_PATH} replace />
@@ -47,6 +58,7 @@ export function OnboardingGate() {
   const withNav = session.profile.onboarded && !onOnboarding && pathname !== '/connexion'
   return (
     <AppFrame withNav={withNav}>
+      {session.profile.onboarded && <NoticeBanner />}
       {session.profile.onboarded && <InstallBanner />}
       {session.profile.onboarded && <IncomingSearchBanner />}
       <Outlet />

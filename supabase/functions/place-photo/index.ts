@@ -74,6 +74,7 @@ function userClient(authorization: string) {
 function mapRpcError(error: { message: string; code?: string }): never {
   if (error.message === "rate_limited") throw new Failure(429, "rate_limited");
   if (error.message === "place_not_found") throw new Failure(403, "place_not_found");
+  if (error.message === "feature_disabled") throw new Failure(503, "feature_disabled");
   if (error.message === "not_authenticated" || error.message === "account_required") throw new Failure(401, error.message);
   console.error(`[place-photo] rpc : ${error.code ?? "erreur"}`);
   throw new Failure(403, "forbidden");
