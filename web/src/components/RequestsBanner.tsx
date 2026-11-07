@@ -3,12 +3,12 @@ import { ChevronRightIcon, TargetIcon } from './icons'
 import styles from './RequestsBanner.module.css'
 
 /** Carte « demandes reçues » ; n'affiche rien s'il n'y en a pas. */
-export function RequestsBanner({ count }: { count: number }) {
+export function RequestsBanner({ count, className = '' }: { count: number; className?: string }) {
   if (count <= 0) return null
   const label = count === 1 ? '1 demande reçue' : `${count} demandes reçues`
 
   return (
-    <Link to="/demandes" className={styles.card}>
+    <Link to="/demandes" className={`${styles.card} ${className}`}>
       <span className={styles.icon}>
         <TargetIcon size={22} />
       </span>

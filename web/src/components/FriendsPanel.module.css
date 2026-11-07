@@ -1,6 +1,8 @@
 .panel {
   flex-direction: column;
   gap: 14px;
+  min-height: 0;
+  max-height: 100%;
   padding: 20px;
   border: 1px solid var(--border);
   border-radius: var(--r-card);
@@ -9,6 +11,7 @@
 
 .heading {
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -22,17 +25,26 @@
   color: var(--muted);
 }
 
+.filter {
+  flex: none;
+}
+
+/* La liste défile dans sa carte : la page, elle, ne défile pas. */
 .list {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 8px;
+  min-height: 0;
   margin: 0;
-  padding: 0;
+  padding: 0 4px 0 0;
+  overflow-y: auto;
   list-style: none;
 }
 
 .row {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 12px;
   padding: 10px 12px;
@@ -44,6 +56,7 @@
   display: flex;
   flex: 1;
   flex-direction: column;
+  gap: 3px;
   min-width: 0;
 }
 
@@ -51,11 +64,64 @@
   font-weight: 800;
 }
 
-.meta {
+.metaLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* Le pseudo se coupe proprement ; le compteur, jamais. */
+.username {
+  min-width: 0;
   overflow: hidden;
   color: var(--muted);
   font-size: 13px;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.pill {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: var(--r-button);
+  background: var(--bg);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/* Secondaire au repos ; orange au survol de la ligne. */
+.search {
+  flex: none;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-button);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.search:focus-visible {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .row:hover {
+    background: var(--border);
+  }
+
+  .row:hover .search {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--on-accent);
+    filter: none;
+  }
 }
