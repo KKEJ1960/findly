@@ -76,9 +76,7 @@ export default function Onboarding() {
   const [creatorOpen, setCreatorOpen] = useState(false)
   const guided = useGuidedAvatar('onboarding')
   const [guidedOpen, setGuidedOpen] = useState(false)
-  // Fond choisi dans le créateur, enregistré avec l'avatar.
-  const [chosenColor, setChosenColor] = useState<string | null>(null)
-  const avatarColor = chosenColor ?? profile?.avatar_color ?? 'var(--surface-2)'
+  const avatarColor = profile?.avatar_color ?? 'var(--surface-2)'
 
   // Brouillon enregistré à chaque changement.
   useEffect(() => {
@@ -125,7 +123,7 @@ export default function Onboarding() {
     setAvatarSaving(true)
     setAvatarError(null)
     try {
-      await updateAvatarConfig(user.id, avatar, chosenColor ?? undefined)
+      await updateAvatarConfig(user.id, avatar)
       await session.refreshProfile()
       goTo(IDENTITY)
     } catch {
@@ -263,10 +261,7 @@ export default function Onboarding() {
         open={creatorOpen}
         initial={avatar}
         color={avatarColor}
-        onSave={(config, color) => {
-          setAvatar(config)
-          setChosenColor(color)
-        }}
+        onSave={setAvatar}
         onClose={() => setCreatorOpen(false)}
       />
 

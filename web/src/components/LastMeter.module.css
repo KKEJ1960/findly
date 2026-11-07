@@ -137,3 +137,9 @@
   font-size: 14px;
   line-height: 1.2;
 }
+
+@media (min-width: 768px) {
+  .screen {
+    left: var(--sidebar-w);
+  }
+}

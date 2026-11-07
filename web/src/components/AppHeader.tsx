@@ -23,6 +23,7 @@ export function AppHeader() {
             config={session.profile.avatar_config}
             onboarded={session.profile.onboarded}
             size="sm"
+            me
           />
         </Link>
       ) : (

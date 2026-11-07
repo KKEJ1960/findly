@@ -87,3 +87,55 @@ img {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ------------------------------------------------------------------ Tablette et ordinateur
+   Rien ici ne s'applique sous 768 px : le mobile reste identique. */
+:root {
+  --sidebar-w: 0px;
+  --side-panel-w: 0px;
+}
+
+@media (min-width: 768px) {
+  /* Plus de colonne de 480 px : le cadre (AppFrame) organise la page. */
+  #root {
+    max-width: none;
+  }
+
+  :root[data-nav='on'] {
+    --sidebar-w: 76px;
+  }
+}
+
+@media (min-width: 1200px) {
+  :root[data-nav='on'] {
+    --sidebar-w: 240px;
+  }
+
+  :root {
+    --side-panel-w: 380px;
+  }
+}
+
+/* Survol (souris uniquement) : tout ce qui est cliquable réagit. */
+@media (hover: hover) and (pointer: fine) {
+  a,
+  button,
+  summary,
+  label[for] {
+    transition: filter 120ms ease, background-color 120ms ease;
+  }
+
+  a:hover,
+  button:not(:disabled):hover,
+  summary:hover,
+  label[for]:hover {
+    filter: brightness(1.12);
+  }
+}
+
+@media (min-width: 768px) {
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+}

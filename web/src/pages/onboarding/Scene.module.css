@@ -150,3 +150,9 @@
     transform: translateY(-8px);
   }
 }
+
+@media (min-width: 1200px) {
+  .scene {
+    display: none;
+  }
+}

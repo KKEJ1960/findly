@@ -49,19 +49,19 @@
 .previewImage {
   width: 100%;
   height: 100%;
-  transform: scale(1.12) translateY(4%);
+  transform: scale(1.03) translateY(8.5%);
   animation: kf-bounce 320ms ease-out;
 }
 
 @keyframes kf-bounce {
   0% {
-    transform: scale(1.04) translateY(4%);
+    transform: scale(0.95) translateY(8.5%);
   }
   55% {
-    transform: scale(1.18) translateY(2%);
+    transform: scale(1.09) translateY(7%);
   }
   100% {
-    transform: scale(1.12) translateY(4%);
+    transform: scale(1.03) translateY(8.5%);
   }
 }
 
@@ -196,7 +196,7 @@
 .thumbClip img {
   width: 100%;
   height: 100%;
-  transform: scale(1.12) translateY(4%);
+  transform: scale(1.03) translateY(8.5%);
 }
 
 /* Vêtements et motifs : vignette recadrée sur le buste. */
@@ -382,4 +382,89 @@
   border: 0;
   background: var(--accent);
   color: var(--on-accent);
+}
+
+@media (min-width: 1200px) {
+  .scroll {
+    display: grid;
+    grid-template-columns: 400px minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    align-items: start;
+  }
+
+  .stage {
+    grid-row: 1 / span 2;
+    flex-direction: column;
+    gap: 18px;
+    height: 100%;
+    min-height: 520px;
+    padding: 32px 24px;
+    border-right: 1px solid var(--border);
+  }
+
+  .disc {
+    order: -1;
+    width: 300px;
+    height: 300px;
+  }
+
+  .preview {
+    width: 260px;
+    height: 260px;
+  }
+
+  .stage .tool {
+    flex-direction: row;
+    width: 200px;
+    height: 48px;
+    gap: 8px;
+    font-size: 14px;
+  }
+
+  .categories,
+  .panel {
+    grid-column: 2;
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+
+  .categories {
+    padding-top: 24px;
+  }
+
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  }
+
+  .footer {
+    flex-direction: row-reverse;
+    justify-content: flex-start;
+    gap: 12px;
+  }
+
+  .save {
+    min-width: 240px;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .category:not([aria-pressed='true']):hover,
+  .chip:not([aria-pressed='true']):hover,
+  .tool:not(:disabled):hover {
+    border-color: var(--muted);
+    filter: none;
+  }
+
+  .option:hover .thumb {
+    box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--muted);
+  }
+}
+
+/* Tablette / ordinateur : la page peut défiler ; « Enregistrer » reste visible en bas. */
+@media (min-width: 768px) {
+  .footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+  }
 }

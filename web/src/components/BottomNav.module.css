@@ -68,3 +68,9 @@
   border-radius: 50%;
   background: var(--accent);
 }
+
+@media (min-width: 768px) {
+  .nav {
+    display: none;
+  }
+}

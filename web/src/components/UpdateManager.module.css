@@ -41,3 +41,13 @@
   max-width: calc(100% - 2 * var(--gutter));
   transform: translateX(-50%);
 }
+
+@media (min-width: 768px) {
+  .banner:not(.floating) {
+    left: calc(var(--sidebar-w) + var(--gutter));
+  }
+
+  .floating {
+    left: calc(50% + var(--sidebar-w) / 2);
+  }
+}

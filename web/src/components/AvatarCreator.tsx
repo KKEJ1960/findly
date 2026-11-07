@@ -64,11 +64,11 @@ type CategoryId = (typeof CATEGORIES)[number]['id']
 
 type Props = {
   initial: AvatarConfig
-  /** Couleur du fond (profiles.avatar_color), modifiable ici. */
+  /** Fond par défaut (profiles.avatar_color) tant que la config n'en choisit pas. */
   color: string
   saveLabel: string
   saving?: boolean
-  onSave: (config: AvatarConfig, color: string) => void
+  onSave: (config: AvatarConfig) => void
   onCancel: () => void
 }
 
@@ -77,10 +77,10 @@ type Props = {
  * six catégories toutes visibles. Chaque vignette montre l'avatar de l'utilisateur
  * avec SEULEMENT le détail concerné changé.
  */
-export function AvatarCreator({ initial, color: initialColor, saveLabel, saving = false, onSave, onCancel }: Props) {
+export function AvatarCreator({ initial, color: profileColor, saveLabel, saving = false, onSave, onCancel }: Props) {
   const [config, setConfig] = useState(initial)
-  const [color, setColor] = useState(initialColor)
-  const [history, setHistory] = useState<{ config: AvatarConfig; color: string }[]>([])
+  const [history, setHistory] = useState<AvatarConfig[]>([])
+  const color = config.background ?? profileColor
   const [category, setCategory] = useState<CategoryId>('skin')
   const [hairFilter, setHairFilter] = useState<HairFilter>(() => TOPS.find((t) => t.id === initial.top)?.filter ?? 'short')
   const [confirmCancel, setConfirmCancel] = useState(false)
@@ -94,22 +94,15 @@ export function AvatarCreator({ initial, color: initialColor, saveLabel, saving 
   const dirty = history.length > 0
   const change = (patch: Partial<AvatarConfig>) => {
     if (patch.top && !HEADWEAR_IDS.has(patch.top)) lastHair.current = patch.top
-    setHistory((h) => [...h.slice(-29), { config, color }])
+    setHistory((h) => [...h.slice(-29), config])
     setConfig((c) => ({ ...c, ...patch }))
-    setBump((n) => n + 1)
-  }
-  const changeColor = (hex: string) => {
-    if (hex === color) return
-    setHistory((h) => [...h.slice(-29), { config, color }])
-    setColor(hex)
     setBump((n) => n + 1)
   }
   const undo = () => {
     const previous = history.at(-1)
     if (!previous) return
     setHistory((h) => h.slice(0, -1))
-    setConfig(previous.config)
-    setColor(previous.color)
+    setConfig(previous)
     setBump((n) => n + 1)
   }
 
@@ -191,7 +184,7 @@ export function AvatarCreator({ initial, color: initialColor, saveLabel, saving 
           {category === 'skin' && (
             <>
               <ColorRow title="Teint" swatches={SKIN_TONES} value={config.skinColor} onPick={(hex) => change({ skinColor: hex })} />
-              <ColorRow title="Couleur du fond" swatches={AVATAR_BACKGROUNDS} value={color} onPick={changeColor} />
+              <ColorRow title="Couleur du fond" swatches={AVATAR_BACKGROUNDS} value={color} onPick={(hex) => change({ background: hex })} />
             </>
           )}
 
@@ -292,7 +285,7 @@ export function AvatarCreator({ initial, color: initialColor, saveLabel, saving 
           </>
         ) : (
           <>
-            <button type="button" className={styles.save} onClick={() => onSave(config, color)} disabled={saving}>
+            <button type="button" className={styles.save} onClick={() => onSave(config)} disabled={saving}>
               {saving ? 'Enregistrement…' : saveLabel}
             </button>
             <button type="button" className={styles.cancel} onClick={() => (dirty ? setConfirmCancel(true) : onCancel())} disabled={saving}>

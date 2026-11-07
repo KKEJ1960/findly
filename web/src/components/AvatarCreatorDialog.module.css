@@ -18,3 +18,13 @@
 .dialog::backdrop {
   background: var(--bg);
 }
+
+@media (min-width: 1200px) {
+  .dialog {
+    max-width: 1120px;
+    max-height: 92dvh;
+    margin: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--r-card);
+  }
+}

@@ -56,6 +56,7 @@ export default function Profile() {
             config={profile.avatar_config}
             onboarded={profile.onboarded}
             size="xl"
+            me
           />
           <h1 className={styles.name}>{profile.display_name}</h1>
           {profile.username && <p className={styles.username}>@{profile.username}</p>}

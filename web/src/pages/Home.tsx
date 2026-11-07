@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { AppHeader } from '../components/AppHeader'
 import { FindCTA } from '../components/FindCTA'
 import { FriendPickerSheet } from '../components/FriendPickerSheet'
+import { FriendsPanel } from '../components/FriendsPanel'
 import { FriendsRow } from '../components/FriendsRow'
 import { Illustration } from '../components/Illustration'
 import { RequestsBanner } from '../components/RequestsBanner'
@@ -63,7 +64,11 @@ export default function Home() {
           )}
         </div>
 
-        <FriendsRow friends={friends} onPick={(friend) => openPicker(friend)} />
+        <div className={styles.mobileOnly}>
+          <FriendsRow friends={friends} onPick={(friend) => openPicker(friend)} />
+        </div>
+        {/* Ordinateur : liste complète à droite. */}
+        <FriendsPanel friends={friends} onPick={(friend) => openPicker(friend)} className={styles.desktopOnly} />
       </main>
 
       <FriendPickerSheet

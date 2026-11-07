@@ -5,7 +5,7 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { AttributionControl, LngLatBounds, Map as MapLibre, Marker, setWorkerUrl, type GeoJSONSource } from 'maplibre-gl'
 import type { FeatureCollection } from 'geojson'
 import { useEffect, useRef, useState } from 'react'
-import { renderAvatar, sanitizeAvatarConfig } from '../lib/avatar'
+import { avatarBackground, renderAvatar, sanitizeAvatarConfig } from '../lib/avatar'
 import { circlePolygon, type LatLng } from '../lib/geo'
 import { initials } from '../lib/people'
 import styles from './SearchMap.module.css'
@@ -45,6 +45,8 @@ type Props = {
   fitKey: string
   /** Hauteur (px) cachée en bas par le panneau : le cadrage en tient compte. */
   bottomInset: number
+  /** Largeur (px) cachée à droite par le panneau latéral (ordinateur). */
+  rightInset?: number
 }
 
 const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] }
@@ -52,7 +54,7 @@ const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] }
 function markerElement(person: MapPerson, isMe: boolean): HTMLElement {
   const el = document.createElement('div')
   el.className = `${styles.marker} ${isMe ? styles.me : ''}`
-  el.style.background = person.color
+  el.style.background = avatarBackground(person.config, person.color)
   const config = sanitizeAvatarConfig(person.config)
   if (config) {
     const img = document.createElement('img')
@@ -66,7 +68,7 @@ function markerElement(person: MapPerson, isMe: boolean): HTMLElement {
   return el
 }
 
-export default function SearchMap({ me, peer, line, dashed = false, fitKey, bottomInset }: Props) {
+export default function SearchMap({ me, peer, line, dashed = false, fitKey, bottomInset, rightInset = 0 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibre | null>(null)
   const markersRef = useRef<{ me: Marker | null; peer: Marker | null }>({ me: null, peer: null })
@@ -212,10 +214,10 @@ export default function SearchMap({ me, peer, line, dashed = false, fitKey, bott
       return
     }
     const bounds = points.reduce((b, p) => b.extend(p), new LngLatBounds(points[0], points[0]))
-    map.fitBounds(bounds, { padding: { top: 110, bottom: bottomInset + 70, left: 50, right: 50 }, maxZoom: 16, duration: 600 })
+    map.fitBounds(bounds, { padding: { top: 110, bottom: bottomInset + 70, left: 50, right: rightInset + 50 }, maxZoom: 16, duration: 600 })
     // Recadre sur un nouvel élément (fitKey), pas à chaque petit déplacement.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fitKey, followed, ready, bottomInset > 0])
+  }, [fitKey, followed, ready, bottomInset > 0, rightInset])
 
   return (
     <div className={styles.wrap}>

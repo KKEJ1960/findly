@@ -4,7 +4,9 @@ import { Avatar } from '../components/Avatar'
 import { ChevronLeftIcon } from '../components/icons'
 import { DebugPanel } from '../components/DebugPanel'
 import { LastMeter } from '../components/LastMeter'
+import { QrCode } from '../components/QrCode'
 import { SignalOverlay } from '../components/SignalOverlay'
+import { DESKTOP_QUERY, useMediaQuery } from '../hooks/useMediaQuery'
 import { useMySettings } from '../hooks/useMySettings'
 import { AccuracyWarning, GpsGate } from '../components/GpsStatus'
 import { PageSkeleton } from '../components/PageSkeleton'
@@ -135,6 +137,7 @@ function Waiting({ details, now }: { details: SearchDetails; now: number }) {
             config={details.peer.avatar_config}
             onboarded={details.peer.onboarded}
             size="xl"
+            breathing
           />
         </span>
       </div>
@@ -271,6 +274,8 @@ function Live({ details, now }: { details: SearchDetails; now: number }) {
   }, [sharing.longDistance, peerShared, id])
 
   const [goOpen, setGoOpen] = useState(false)
+  // Ordinateur : panneau latéral à droite ; le dernier mètre se fait sur le téléphone.
+  const isDesktop = useMediaQuery(DESKTOP_QUERY)
   const { settings } = useMySettings(session.user?.id ?? null)
   const navigate = useNavigate()
 
@@ -369,7 +374,7 @@ function Live({ details, now }: { details: SearchDetails; now: number }) {
   else if (route.error) summary = <span className={styles.muted}>{ROUTE_ERROR_TEXT[route.error]}</span>
 
   return (
-    <div className={styles.mapScreen} style={{ ['--map-panel-height' as string]: `${panelHeight}px` }}>
+    <div className={styles.mapScreen} style={{ ['--map-panel-height' as string]: `${isDesktop ? 0 : panelHeight}px` }}>
       <Suspense fallback={null}>
         <SearchMap
           me={{
@@ -389,7 +394,8 @@ function Live({ details, now }: { details: SearchDetails; now: number }) {
           }}
           line={line}
           dashed={!!plane}
-          bottomInset={panelHeight}
+          bottomInset={isDesktop ? 0 : panelHeight}
+          rightInset={isDesktop ? 380 : 0}
           fitKey={`${!!sharing.me}|${!!peerPos}|${sharing.peer?.precision}|${effectiveMode}|${line ? line.length : 0}|${route.result?.duration ?? ''}`}
         />
       </Suspense>
@@ -411,6 +417,26 @@ function Live({ details, now }: { details: SearchDetails; now: number }) {
       </header>
 
       <section ref={panelRef} className={styles.panel} aria-label="Recherche en cours">
+        <div className={`${styles.desktopOnly} ${styles.panelPeer}`}>
+          <Avatar
+            name={details.peer.display_name}
+            color={details.peer.avatar_color}
+            config={details.peer.avatar_config}
+            onboarded={details.peer.onboarded}
+            size="lg"
+          />
+          <span className={styles.panelPeerName}>{name}</span>
+        </div>
+        {isDesktop && inLastMeter && (
+          <div className={styles.phoneOnly} role="status">
+            <strong>{name} est tout près !</strong>
+            <span className={styles.muted}>Le dernier mètre se fait sur téléphone : boussole, bips, flash.</span>
+            <QrCode url={`${window.location.origin}/recherche/${id}`} size={140} label="QR code pour ouvrir cette recherche sur ton téléphone" />
+            <button type="button" className={`${ui.primary} ${ui.full}`} onClick={() => void found()} disabled={foundBusy}>
+              On s’est trouvés !
+            </button>
+          </div>
+        )}
         {sharing.longDistance ? (
           <p className={styles.headline}>
             {name} est {city ? `à ${city}` : 'loin'}
@@ -510,7 +536,7 @@ function Live({ details, now }: { details: SearchDetails; now: number }) {
         </Sheet>
       )}
 
-      {inLastMeter && !lastMeterDismissed && sharing.me && peerPos && distance !== null && (
+      {!isDesktop && inLastMeter && !lastMeterDismissed && sharing.me && peerPos && distance !== null && (
         <LastMeter
           name={name}
           me={sharing.me}
@@ -524,7 +550,7 @@ function Live({ details, now }: { details: SearchDetails; now: number }) {
           onClose={() => setLastMeterDismissed(true)}
         />
       )}
-      {inLastMeter && lastMeterDismissed && (
+      {!isDesktop && inLastMeter && lastMeterDismissed && (
         <button type="button" className={styles.lastMeterChip} onClick={() => setLastMeterDismissed(false)}>
           Dernier mètre
         </button>

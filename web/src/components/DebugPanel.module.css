@@ -34,3 +34,9 @@
   overflow-wrap: anywhere;
   text-align: right;
 }
+
+@media (min-width: 1200px) {
+  .panel {
+    right: calc(var(--side-panel-w) + 8px);
+  }
+}

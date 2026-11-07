@@ -11,7 +11,7 @@ import type {
   UserSettingsRow,
   UserSettingsUpdate,
 } from './database.types'
-import { AVATAR_BACKGROUNDS, sanitizeAvatarConfig } from './avatar'
+import { sanitizeAvatarConfig } from './avatar'
 import { supabase } from './supabase'
 
 /** Un pote (amitié acceptée), tel que renvoyé par list_my_friends(). */
@@ -439,19 +439,11 @@ export async function updateBio(userId: string, bio: string): Promise<ProfileRow
 }
 
 /** Enregistre l'avatar du créateur, après validation par la liste blanche (null = aucun). */
-/** Enregistre l'avatar, et la couleur du fond si elle est donnée (une des 5 couleurs autorisées). */
-export async function updateAvatarConfig(userId: string, config: unknown, color?: string): Promise<ProfileRow> {
+/** Enregistre l'avatar (le fond choisi fait partie de la config : avatar_config.background). */
+export async function updateAvatarConfig(userId: string, config: unknown): Promise<ProfileRow> {
   const safe = config === null ? null : sanitizeAvatarConfig(config)
   if (config !== null && !safe) throw new Error('Avatar invalide.')
-  const background = color && AVATAR_BACKGROUNDS.some((b) => b.hex === color) ? color : undefined
-  return unwrap(
-    await supabase
-      .from('profiles')
-      .update(background ? { avatar_config: safe, avatar_color: background } : { avatar_config: safe })
-      .eq('id', userId)
-      .select('*')
-      .single(),
-  )
+  return unwrap(await supabase.from('profiles').update({ avatar_config: safe }).eq('id', userId).select('*').single())
 }
 
 // -----------------------------------------------------------------------------

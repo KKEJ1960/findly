@@ -11,7 +11,7 @@ type Props = {
   open: boolean
   initial: AvatarConfig
   color: string
-  onSave: (config: AvatarConfig, color: string) => void
+  onSave: (config: AvatarConfig) => void
   onClose: () => void
 }
 
@@ -43,8 +43,8 @@ export function AvatarCreatorDialog({ open, initial, color, onSave, onClose }: P
             initial={initial}
             color={color}
             saveLabel="Valider mon avatar"
-            onSave={(config, color) => {
-              onSave(config, color)
+            onSave={(config) => {
+              onSave(config)
               onClose()
             }}
             onCancel={onClose}

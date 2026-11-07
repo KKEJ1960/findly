@@ -87,13 +87,11 @@ export const EYEBROWS: Option[] = [
   { id: 'raisedExcitedNatural', label: 'Levés' },
   { id: 'upDownNatural', label: 'Un levé' },
   { id: 'frownNatural', label: 'Froncés' },
-  { id: 'sadConcernedNatural', label: 'Inquiets' },
   { id: 'angryNatural', label: 'Fâchés' },
   { id: 'unibrowNatural', label: 'Monosourcil' },
   { id: 'default', label: 'Fins' },
   { id: 'raisedExcited', label: 'Fins levés' },
   { id: 'upDown', label: 'Fins, un levé' },
-  { id: 'sadConcerned', label: 'Fins inquiets' },
   { id: 'angry', label: 'Fins fâchés' },
 ]
 
@@ -198,14 +196,16 @@ export const FUN_COLORS: Swatch[] = [
   { hex: '#8B5CF6', label: 'Violet' },
 ]
 
-/** Fonds d'avatar (profiles.avatar_color) : les 5 couleurs autorisées en base. */
+/** Fonds d'avatar, accordés à Findly (avatar_config.background). */
 export const AVATAR_BACKGROUNDS: Swatch[] = [
   { hex: '#FF5A1F', label: 'Orange' },
   { hex: '#3EE0B0', label: 'Menthe' },
   { hex: '#F2C94C', label: 'Jaune' },
   { hex: '#F7F2EA', label: 'Crème' },
-  { hex: '#8FB8FF', label: 'Bleu ciel' },
+  { hex: '#8FB8FF', label: 'Bleu doux' },
+  { hex: '#9C928A', label: 'Gris chaud' },
 ]
+const BACKGROUND_HEXES: ReadonlySet<string> = new Set(AVATAR_BACKGROUNDS.map((b) => b.hex))
 
 export const CLOTHES_COLORS: Swatch[] = [
   { hex: '#262E33', label: 'Noir' },
@@ -238,6 +238,8 @@ export type AvatarConfig = {
   clothingGraphic: string
   accessories: string
   accessoriesColor: string
+  /** Couleur du fond (une de AVATAR_BACKGROUNDS) ; absente : profiles.avatar_color. */
+  background?: string
 }
 
 export const DEFAULT_AVATAR: AvatarConfig = {
@@ -288,7 +290,19 @@ export function sanitizeAvatarConfig(input: unknown): AvatarConfig | null {
     const value = raw[key]
     if (typeof value === 'string' && HEX.test(value)) config[key] = value.toUpperCase()
   }
+  const background = typeof raw.background === 'string' ? raw.background.toUpperCase() : null
+  if (background && BACKGROUND_HEXES.has(background)) config.background = background
   return config
+}
+
+/** Fond de l'avatar : celui choisi dans le créateur, sinon la couleur du profil. */
+export function avatarBackground(config: unknown, fallback: string): string {
+  return sanitizeAvatarConfig(config)?.background ?? fallback
+}
+
+/** Expression joyeuse imposée (écran « Retrouvés ! »), sans toucher à la config enregistrée. */
+export function joyful(config: AvatarConfig): AvatarConfig {
+  return { ...config, mouth: 'smile', eyes: 'happy' }
 }
 
 function pick<T>(items: readonly T[]): T {
@@ -314,6 +328,7 @@ export function randomAvatarConfig(): AvatarConfig {
     clothingGraphic: pick(GRAPHICS.slice(0, 6)).id,
     accessories: Math.random() < 0.2 ? pick(GLASSES.slice(1)).id : 'none',
     accessoriesColor: '#262E33',
+    background: pick(AVATAR_BACKGROUNDS).hex,
   }
 }
 
@@ -326,7 +341,9 @@ const noHash = (hex: string) => hex.slice(1)
 
 /** Data URI SVG de l'avatar (fond transparent : le cercle coloré est dessiné autour). */
 export function renderAvatar(config: AvatarConfig): string {
-  const key = JSON.stringify(config)
+  // Le fond ne fait pas partie du dessin : une seule entrée de cache par apparence.
+  const { background: _background, ...drawn } = config
+  const key = JSON.stringify(drawn)
   const hit = cache.get(key)
   if (hit) return hit
 

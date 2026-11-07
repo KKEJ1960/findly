@@ -64,7 +64,9 @@ export default function Found() {
       <h1 className={styles.title}>Retrouvés !</h1>
 
       <div className={styles.pair}>
-        {me && <Avatar name={me.display_name} color={me.avatar_color} config={me.avatar_config} onboarded={me.onboarded} size="xl" />}
+        {me && (
+          <Avatar name={me.display_name} color={me.avatar_color} config={me.avatar_config} onboarded={me.onboarded} size="xl" me expression="joyful" />
+        )}
         {details && (
           <Avatar
             name={details.peer.display_name}
@@ -72,6 +74,7 @@ export default function Found() {
             config={details.peer.avatar_config}
             onboarded={details.peer.onboarded}
             size="xl"
+            expression="joyful"
           />
         )}
       </div>

@@ -477,3 +477,14 @@
 .link:disabled {
   opacity: 0.6;
 }
+
+/* Ordinateur : l'illustration est à gauche (AppFrame) ; sa place vide ne repousse plus le texte. */
+@media (min-width: 1200px) {
+  .welcomeScene {
+    display: none;
+  }
+
+  .welcomeBody {
+    padding-top: 32px;
+  }
+}

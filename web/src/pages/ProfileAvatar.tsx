@@ -33,11 +33,11 @@ export default function ProfileAvatar() {
   const { user, profile, refreshProfile } = session
   const initial = sanitizeAvatarConfig(profile.avatar_config) ?? randomAvatarConfig()
 
-  const save = async (config: AvatarConfig, color?: string) => {
+  const save = async (config: AvatarConfig) => {
     setSaving(true)
     setError(null)
     try {
-      await updateAvatarConfig(user.id, config, color)
+      await updateAvatarConfig(user.id, config)
       await refreshProfile()
       navigate('/profil', { replace: true })
     } catch {
@@ -81,7 +81,7 @@ export default function ProfileAvatar() {
         color={profile.avatar_color}
         saveLabel="Enregistrer"
         saving={saving}
-        onSave={(config, color) => void save(config, color)}
+        onSave={(config) => void save(config)}
         onCancel={() => navigate('/profil')}
       />
 

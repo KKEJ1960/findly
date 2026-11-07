@@ -70,3 +70,23 @@
   color: var(--muted);
   cursor: pointer;
 }
+
+@media (min-width: 768px) {
+  .sheet {
+    max-width: 520px;
+    height: auto;
+    max-height: 85dvh;
+    margin: auto;
+  }
+
+  .sheet[open] {
+    justify-content: center;
+  }
+
+  .panel {
+    max-height: 85dvh;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+    border-radius: var(--r-card);
+  }
+}

@@ -1,4 +1,5 @@
 import { Navigate, Outlet, useLocation } from 'react-router'
+import { AppFrame } from '../components/AppFrame'
 import { IncomingSearchBanner } from '../components/IncomingSearchBanner'
 import { InstallBanner } from '../components/InstallBanner'
 import { ONBOARDING_ENABLED } from '../config'
@@ -27,7 +28,13 @@ export function OnboardingGate() {
 
   // Pendant le chargement du profil, ne rien afficher plutôt qu'un écran qui serait aussitôt quitté.
   if (session.status === 'loading') return null
-  if (session.status !== 'ready') return <Outlet />
+  if (session.status !== 'ready') {
+    return (
+      <AppFrame withNav={false}>
+        <Outlet />
+      </AppFrame>
+    )
+  }
 
   const onOnboarding = pathname === ONBOARDING_PATH
   if (!session.profile.onboarded && !onOnboarding && !isOpenPath(pathname)) {
@@ -36,11 +43,13 @@ export function OnboardingGate() {
   if (session.profile.onboarded && onOnboarding) {
     return <Navigate to="/" replace />
   }
+  // Barre latérale (tablette, ordinateur) sur les pages de l'app ; écran partagé pour l'onboarding et la connexion.
+  const withNav = session.profile.onboarded && !onOnboarding && pathname !== '/connexion'
   return (
-    <>
+    <AppFrame withNav={withNav}>
       {session.profile.onboarded && <InstallBanner />}
       {session.profile.onboarded && <IncomingSearchBanner />}
       <Outlet />
-    </>
+    </AppFrame>
   )
 }
