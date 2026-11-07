@@ -1,7 +1,6 @@
 /* Mobile (< 768 px) : le cadre est transparent, la mise en page reste celle d'avant. */
 .sideNav,
-.art,
-.phoneBanner {
+.art {
   display: none;
 }
 
@@ -99,12 +98,72 @@
     background: var(--accent);
   }
 
+  /* Carte compacte « Installer sur mon téléphone », au-dessus du profil. */
+  .install {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 48px;
+    margin-top: auto;
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface-2);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 700;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .installBody {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    padding-bottom: 6px;
+  }
+
+  .installLead {
+    color: var(--muted);
+    font-weight: 600;
+    text-align: center;
+  }
+
+  .installSteps {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    width: 100%;
+  }
+
+  .installSteps h3 {
+    margin-bottom: 6px;
+    font-size: 16px;
+  }
+
+  .installSteps ol {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding-left: 18px;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.4;
+  }
+
+  .installSteps b {
+    color: var(--text);
+  }
+
   .me {
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 10px;
-    margin-top: auto;
+    margin-top: 8px;
     padding: 8px;
     border-radius: 14px;
     color: var(--text);
@@ -139,6 +198,7 @@
 
   .logo,
   .navLink,
+  .install,
   .me {
     justify-content: flex-start;
   }
@@ -150,6 +210,11 @@
     overflow: visible;
     clip: auto;
     min-width: 0;
+  }
+
+  .install .label {
+    line-height: 1.25;
+    white-space: normal;
   }
 
   /* Écran partagé : illustration sur le disque orange à gauche, contenu à droite. */
@@ -188,51 +253,12 @@
     height: auto;
   }
 
-  .phoneBanner {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    margin-bottom: 20px;
-    padding: 10px 12px;
-    border: 1px solid var(--border);
-    border-radius: var(--r-card);
-    background: var(--surface);
-  }
-
-  .split .phoneBanner {
-    margin: 16px var(--gutter);
-  }
-
-  .phoneBanner p {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    gap: 2px;
-    font-size: 14px;
-  }
-
-  .phoneBanner span {
-    color: var(--muted);
-    font-weight: 600;
-  }
-
-  .bannerClose {
-    display: grid;
-    place-items: center;
-    width: var(--tap);
-    height: var(--tap);
-    border: 0;
-    border-radius: 50%;
-    background: none;
-    color: var(--muted);
-    cursor: pointer;
-  }
 }
 
 @media (hover: hover) and (pointer: fine) {
   .navLink:hover,
   .me:hover,
-  .bannerClose:hover {
+  .install:hover {
     background: var(--surface-2);
     color: var(--text);
   }
