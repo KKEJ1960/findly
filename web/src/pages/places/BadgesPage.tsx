@@ -14,12 +14,39 @@ import { useSession } from '../../session/useSession'
 import ui from '../ui.module.css'
 import styles from './badges.module.css'
 
-function Stat({ value, label, hint, accent }: { value: ReactNode; label: string; hint?: string | null; accent?: string }) {
+const STAT_ICONS = {
+  // Deux silhouettes qui se rejoignent.
+  found: '<circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M3 20c0-3 2.2-5 5-5s5 2 5 5M11 20c0-3 2.2-5 5-5s5 2 5 5"/>',
+  // Éclair.
+  speed: '<path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/>',
+  // Itinéraire.
+  route: '<circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19H16a3 3 0 0 0 0-6H8a3 3 0 0 1 0-6h7.5"/>',
+  // Flamme.
+  streak: '<path d="M12 22c4 0 7-2.7 7-6.5 0-3.6-2.7-5.8-4.1-8.5-.5 2-1.6 3-2.9 3.5.3-3.3-1.3-6.3-4-8.5.3 3.2-4 6.1-4 11 .1 4.3 3.4 9 8 9Z"/>',
+} as const
+
+/** Une statistique : pastille colorée avec son icône, chiffre, libellé (et un indice quand c'est vide). */
+function Stat({ icon, color, value, label, hint, empty = false }: { icon: keyof typeof STAT_ICONS; color: string; value: ReactNode; label: string; hint?: string | null; empty?: boolean }) {
   return (
-    <div className={styles.stat} style={accent ? { ['--c' as string]: accent } : undefined}>
-      <span className={styles.statValue}>{value}</span>
-      <span className={styles.statLabel}>{label}</span>
-      {hint && <span className={styles.statHint}>{hint}</span>}
+    <div className={`${styles.stat} ${empty ? styles.statEmpty : ''}`} style={{ ['--c' as string]: color }}>
+      <span className={styles.statIcon} aria-hidden="true">
+        <svg
+          width="22"
+          height="22"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          dangerouslySetInnerHTML={{ __html: STAT_ICONS[icon] }}
+        />
+      </span>
+      <span className={styles.statBody}>
+        <span className={styles.statValue}>{value}</span>
+        <span className={styles.statLabel}>{label}</span>
+        {hint && <span className={styles.statHint}>{hint}</span>}
+      </span>
     </div>
   )
 }
@@ -79,7 +106,7 @@ export default function TrophiesPage() {
                   </span>
                 </div>
               )}
-              {monthPlace && monthTop && (
+              {monthPlace && monthTop && monthPlace.id !== hq?.id && (
                 <Link to={`/lieux/${monthPlace.id}`} className={styles.spot} style={{ ['--c' as string]: monthPlace.color }}>
                   <Fanion icon={monthPlace.icon} color={monthPlace.color} size={40} />
                   <span className={styles.spotText}>
@@ -94,24 +121,37 @@ export default function TrophiesPage() {
             </div>
 
             <div className={styles.stats}>
-              <Stat value={stats.found_total} label={stats.found_total > 1 ? 'retrouvailles' : 'retrouvaille'} accent="#FF5A1F" />
               <Stat
+                icon="found"
+                color="#FF5A1F"
+                value={stats.found_total || '—'}
+                label={stats.found_total > 1 ? 'retrouvailles' : 'retrouvaille'}
+                hint={stats.found_total ? null : 'Lance une recherche avec un pote'}
+                empty={!stats.found_total}
+              />
+              <Stat
+                icon="speed"
+                color="#F2C94C"
                 value={stats.best_found_seconds !== null ? formatSeconds(stats.best_found_seconds) : '—'}
                 label="record de vitesse"
-                hint={stats.best_found_seconds !== null ? 'de l’acceptation à « Retrouvés ! »' : 'Retrouve un pote pour le battre'}
-                accent="#F2C94C"
+                hint={stats.best_found_seconds !== null ? 'pour vous retrouver' : 'Retrouve un pote pour l’établir'}
+                empty={stats.best_found_seconds === null}
               />
               <Stat
-                value={stats.guided_meters < 1000 ? `${Math.round(stats.guided_meters)} m` : formatDistance(stats.guided_meters)}
-                label="parcourus en guidage"
-                hint={distanceFunFact(stats.guided_meters)}
-                accent="#3EE0B0"
+                icon="route"
+                color="#3EE0B0"
+                value={stats.guided_meters < 30 ? '—' : stats.guided_meters < 1000 ? `${Math.round(stats.guided_meters)} m` : formatDistance(stats.guided_meters)}
+                label="en guidage"
+                hint={stats.guided_meters < 30 ? 'Appuie sur « Démarrer » pour compter' : distanceFunFact(stats.guided_meters)}
+                empty={stats.guided_meters < 30}
               />
               <Stat
-                value={streak}
+                icon="streak"
+                color="#8FB8FF"
+                value={streak || '—'}
                 label={streak > 1 ? 'jours d’affilée' : 'jour d’affilée'}
-                hint={streak > 0 ? 'avec au moins une visite' : 'Visite un fanion aujourd’hui'}
-                accent="#8FB8FF"
+                hint={streak > 0 ? 'avec une visite' : 'Visite un fanion aujourd’hui'}
+                empty={!streak}
               />
             </div>
 

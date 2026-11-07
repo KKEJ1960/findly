@@ -62,21 +62,44 @@
 .stat {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  align-items: flex-start;
+  gap: 10px;
   padding: 14px;
+  border: 1px solid var(--border);
   border-radius: 18px;
   background: var(--surface);
-  border-top: 4px solid var(--c, var(--accent));
+}
+
+/* Pastille : icône sombre sur la couleur de la statistique. */
+.statIcon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--c);
+  color: var(--on-accent);
+}
+
+.statBody {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
 }
 
 .statValue {
   font-family: var(--font-display);
-  font-size: 26px;
+  font-size: 24px;
   font-weight: 800;
   line-height: 1.1;
+  font-variant-numeric: tabular-nums;
 }
 
 .statLabel {
+  color: var(--text);
+  font-size: 14px;
   font-weight: 700;
 }
 
@@ -84,6 +107,17 @@
   color: var(--muted);
   font-size: 12px;
   font-weight: 600;
+  line-height: 1.3;
+}
+
+/* Pas encore de valeur : pastille et chiffre en retrait, l'indice explique quoi faire. */
+.statEmpty .statIcon {
+  background: var(--surface-2);
+  color: var(--c);
+}
+
+.statEmpty .statValue {
+  color: var(--muted);
 }
 
 .friend {
@@ -213,6 +247,12 @@
 }
 
 @media (min-width: 768px) {
+  /* Assez de place : la pastille passe à gauche du chiffre. */
+  .stat {
+    flex-direction: row;
+    gap: 12px;
+  }
+
   .spots {
     grid-template-columns: 1fr 1fr;
   }
