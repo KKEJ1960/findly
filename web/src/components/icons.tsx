@@ -205,12 +205,3 @@ export function SettingsIcon(props: IconProps) {
     </Svg>
   )
 }
-
-export function PhoneIcon(props: IconProps) {
-  return (
-    <Svg {...props}>
-      <rect x="6" y="2" width="12" height="20" rx="2.5" />
-      <path d="M11 18h2" />
-    </Svg>
-  )
-}

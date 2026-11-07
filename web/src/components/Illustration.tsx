@@ -10,24 +10,18 @@ export type IllustrationName =
   | 'empty-friends'
   | 'found'
 
-type Props = Omit<ImgHTMLAttributes<HTMLImageElement>, 'src'> & {
-  name: IllustrationName
-  /** Image de secours si `name` est absente (fichier pas encore ajouté). */
-  fallback?: IllustrationName
-}
+type Props = Omit<ImgHTMLAttributes<HTMLImageElement>, 'src'> & { name: IllustrationName }
 
-/** Illustration de /public/illustrations ; ne rend rien si le fichier (et son secours) est absent. */
-export function Illustration({ name, fallback, alt = '', ...props }: Props) {
-  const [failed, setFailed] = useState<IllustrationName[]>([])
-  const current = !failed.includes(name) ? name : fallback && !failed.includes(fallback) ? fallback : null
-  if (!current) return null
+/** Illustration de /public/illustrations ; ne rend rien si le fichier est absent. */
+export function Illustration({ name, alt = '', ...props }: Props) {
+  const [failed, setFailed] = useState(false)
+  if (failed) return null
   return (
     <img
-      key={current}
-      src={`/illustrations/${current}.webp`}
+      src={`/illustrations/${name}.webp`}
       alt={alt}
       decoding="async"
-      onError={() => setFailed((list) => [...list, current])}
+      onError={() => setFailed(true)}
       {...props}
     />
   )

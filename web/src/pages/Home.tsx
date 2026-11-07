@@ -3,7 +3,6 @@ import { AppHeader } from '../components/AppHeader'
 import { FindCTA } from '../components/FindCTA'
 import { FriendPickerSheet } from '../components/FriendPickerSheet'
 import { FriendsPanel } from '../components/FriendsPanel'
-import { HomeSideCards } from '../components/HomeSideCards'
 import { FriendsRow } from '../components/FriendsRow'
 import { Illustration } from '../components/Illustration'
 import { RequestsBanner } from '../components/RequestsBanner'
@@ -56,23 +55,13 @@ export default function Home() {
             </p>
           )}
 
-          {/* Ordinateur : les demandes apparaissent dans « Dernières activités ». */}
-          <RequestsBanner count={requestCount} className={styles.mobileOnly} />
+          <RequestsBanner count={requestCount} />
 
           {friends === null ? (
             <Skeleton height={84} className={styles.ctaSkeleton} />
           ) : (
-            <FindCTA
-              openSearch={openSearch}
-              hasFriends={friends.length > 0}
-              onStart={() => openPicker(null)}
-              // Ordinateur : une recherche en cours a sa grande carte juste en dessous.
-              className={openSearch ? styles.mobileOnly : ''}
-            />
+            <FindCTA openSearch={openSearch} hasFriends={friends.length > 0} onStart={() => openPicker(null)} />
           )}
-          <div className={styles.desktopOnly}>
-            <HomeSideCards userId={session.user?.id ?? null} friends={friends} openSearch={openSearch} />
-          </div>
         </div>
 
         <div className={styles.mobileOnly}>

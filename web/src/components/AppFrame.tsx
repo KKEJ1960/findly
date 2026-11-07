@@ -4,51 +4,43 @@ import { useFriendRequestCount } from '../hooks/useFriendRequestCount'
 import { useSession } from '../session/useSession'
 import { Avatar } from './Avatar'
 import styles from './AppFrame.module.css'
-import { FriendsIcon, HomeIcon, PhoneIcon, PinIcon, PlusIcon, ProfileIcon, SettingsIcon } from './icons'
+import { CloseIcon, FriendsIcon, HomeIcon, PinIcon, PlusIcon, ProfileIcon, SettingsIcon } from './icons'
 import { Illustration } from './Illustration'
 import { QrCode } from './QrCode'
-import { Sheet } from './Sheet'
 
-/** Bas de la barre latérale : installer Findly sur son téléphone (QR code et étapes). */
-function InstallPhone() {
-  const [open, setOpen] = useState(false)
+const DESKTOP_BANNER_KEY = 'findly:desktop-banner-dismissed'
+
+function readDismissed(): boolean {
+  try {
+    return localStorage.getItem(DESKTOP_BANNER_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+/** Ordinateur uniquement (masqué en CSS en dessous) : Findly est fait pour le téléphone. */
+function DesktopPhoneBanner() {
+  const [dismissed, setDismissed] = useState(readDismissed)
+  if (dismissed) return null
+  const close = () => {
+    setDismissed(true)
+    try {
+      localStorage.setItem(DESKTOP_BANNER_KEY, '1')
+    } catch {
+      // stockage indisponible : le bandeau reviendra au prochain chargement
+    }
+  }
   return (
-    <>
-      <button type="button" className={styles.install} onClick={() => setOpen(true)} title="Installer sur mon téléphone">
-        <PhoneIcon />
-        <span className={styles.label}>Installer sur mon téléphone</span>
+    <aside className={styles.phoneBanner} aria-label="Installer Findly sur ton téléphone">
+      <QrCode url={window.location.origin} size={64} label="QR code de l’adresse de Findly" />
+      <p>
+        <strong>Findly est fait pour ton téléphone</strong>
+        <span>Scanne pour l’installer</span>
+      </p>
+      <button type="button" className={styles.bannerClose} onClick={close} aria-label="Masquer">
+        <CloseIcon size={18} />
       </button>
-      <Sheet open={open} title="Findly sur ton téléphone" onClose={() => setOpen(false)}>
-        <div className={styles.installBody}>
-          <QrCode url={window.location.origin} size={180} label="QR code de l’adresse de Findly" />
-          <p className={styles.installLead}>Scanne ce code avec l’appareil photo de ton téléphone, puis :</p>
-          <div className={styles.installSteps}>
-            <section>
-              <h3>iPhone</h3>
-              <ol>
-                <li>Ouvre le lien dans <b>Safari</b>.</li>
-                <li>
-                  Touche <b>Partager</b>, puis <b>Sur l’écran d’accueil</b>.
-                </li>
-                <li>
-                  Touche <b>Ajouter</b>, puis ouvre Findly depuis l’icône.
-                </li>
-              </ol>
-            </section>
-            <section>
-              <h3>Android</h3>
-              <ol>
-                <li>Ouvre le lien dans <b>Chrome</b>.</li>
-                <li>
-                  Menu <b>⋮</b> › <b>Installer l’application</b>.
-                </li>
-                <li>Ouvre Findly depuis l’icône.</li>
-              </ol>
-            </section>
-          </div>
-        </div>
-      </Sheet>
-    </>
+    </aside>
   )
 }
 
@@ -92,7 +84,6 @@ function SideNav() {
         <span className={styles.label}>Paramètres</span>
       </NavLink>
 
-      <InstallPhone />
       {me && (
         <Link to="/profil" className={styles.me} title={me.display_name}>
           <Avatar name={me.display_name} color={me.avatar_color} config={me.avatar_config} onboarded={me.onboarded} size="sm" me />
@@ -127,7 +118,10 @@ export function AppFrame({ withNav, children }: { withNav: boolean; children: Re
           <Illustration name="welcome" className={styles.artImage} width={520} height={520} />
         </div>
       )}
-      <div className={styles.main}>{children}</div>
+      <div className={styles.main}>
+        <DesktopPhoneBanner />
+        {children}
+      </div>
     </div>
   )
 }

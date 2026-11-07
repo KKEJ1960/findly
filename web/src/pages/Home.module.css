@@ -77,30 +77,15 @@
 }
 
 @media (min-width: 1200px) {
-  /* La page tient dans l'écran : chaque colonne défile de son côté si besoin. */
-  .page {
-    height: calc(100dvh - 72px);
-    padding-bottom: 0;
-    overflow: hidden;
-  }
-
   .main {
     display: grid;
-    flex: 1;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: stretch;
+    align-items: start;
     gap: 32px;
-    min-height: 0;
   }
 
   .top {
-    min-height: 0;
-    padding: 0 4px 0 0;
-    overflow-y: auto;
-  }
-
-  .main > :last-child {
-    max-height: 100%;
+    padding: 0;
   }
 
   .mobileOnly {
@@ -109,6 +94,5 @@
 
   .desktopOnly {
     display: flex;
-    flex-direction: column;
   }
 }

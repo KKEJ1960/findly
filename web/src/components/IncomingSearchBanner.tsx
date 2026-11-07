@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router'
-import { DESKTOP_QUERY, useMediaQuery } from '../hooks/useMediaQuery'
 import { firstName } from '../lib/people'
 import { useRealtime } from '../realtime/useRealtime'
 import { Avatar } from './Avatar'
@@ -20,12 +19,10 @@ export function IncomingSearchBanner() {
   const { incomingSearch, activeSearch } = useRealtime()
   const { pathname } = useLocation()
   const [hiddenId, setHiddenId] = useState<string | null>(null)
-  // Accueil sur ordinateur : la colonne de gauche montre déjà la recherche et la demande.
-  const homeDesktop = useMediaQuery(DESKTOP_QUERY) && pathname === '/'
 
   return (
     <>
-      {activeSearch && !homeDesktop && !onSearchPage(pathname, activeSearch.session.id) && (
+      {activeSearch && !onSearchPage(pathname, activeSearch.session.id) && (
         <Link to={`/recherche/${activeSearch.session.id}`} className={styles.active}>
           <span className={styles.liveDot} aria-hidden="true" />
           <span className={styles.activeText}>Recherche en cours avec {firstName(activeSearch.peer.display_name)}</span>
@@ -33,7 +30,7 @@ export function IncomingSearchBanner() {
         </Link>
       )}
 
-      {incomingSearch && !homeDesktop && hiddenId !== incomingSearch.session.id && !onSearchPage(pathname, incomingSearch.session.id) && (
+      {incomingSearch && hiddenId !== incomingSearch.session.id && !onSearchPage(pathname, incomingSearch.session.id) && (
         <div className={styles.wrap} role="status" aria-live="polite">
           <Link to={`/demande/${incomingSearch.session.id}`} className={styles.card}>
             <Avatar
