@@ -140,15 +140,11 @@ export async function unsharePlace(placeId: string, friendId: string): Promise<v
   unwrap(await supabase.from('place_shares').delete().eq('place_id', placeId).eq('shared_with', friendId))
 }
 
-/** « Enregistrer dans mon carnet » : une copie qui m'appartient, sans la photo. */
-export async function copyToMyPlaces(place: Place): Promise<Place> {
-  return createPlace({
-    name: place.name,
-    note: place.note,
-    icon: place.icon,
-    color: place.color,
-    lat: place.lat,
-    lng: place.lng,
-    accuracy_m: place.accuracy_m,
-  })
+/**
+ * « Enregistrer dans mon carnet » : la base crée une copie qui m'appartient (sans la photo)
+ * et retire le partage, en une fois. Renvoie l'id de ma copie.
+ * Une seconde fois : erreur place_not_found (déjà enregistré).
+ */
+export async function saveSharedPlace(placeId: string): Promise<string> {
+  return unwrap(await supabase.rpc('save_shared_place', { p_place_id: placeId }))
 }

@@ -633,9 +633,14 @@
   font-size: 13px;
 }
 
-.savedTag {
+/* « … est maintenant dans ton carnet ! » */
+.savedToast {
+  padding: 12px 14px;
+  border: 1px solid var(--success);
+  border-radius: 14px;
   color: var(--success);
-  cursor: default;
+  font-weight: 700;
+  animation: kf-wiggle 600ms ease-in-out 1;
 }
 
 .note {

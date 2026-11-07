@@ -367,6 +367,18 @@ await step(11, "Photos : signature d'envoi et URL signées réservées aux bons 
     const up = await photoFn(D, { action: "sign-upload", placeId: place.id });
     assert(up.status === 403, `${up.status}`);
   });
+  await check("11i. « Enregistrer dans mon carnet » : une seule fois, puis le partage disparaît", async () => {
+    const { data: copyId, error } = await D.rpc("save_shared_place", { p_place_id: place.id });
+    assert(!error && copyId, describeError(error));
+    const { data: copy } = await D.from("places").select("user_id, name, photo_public_id").eq("id", copyId).single();
+    assert(copy.user_id === ids.D && copy.name === "Photo test" && copy.photo_public_id === null, JSON.stringify(copy));
+    const { data: left } = await D.from("place_shares").select("place_id").eq("shared_with", ids.D);
+    assert(left.length === 0, "le partage est toujours là");
+    await expectError(D.rpc("save_shared_place", { p_place_id: place.id }), "place_not_found");
+    const { count } = await D.from("places").select("*", { count: "exact", head: true }).eq("user_id", ids.D).eq("name", "Photo test");
+    assert(count === 1, `${count} copies`);
+    await D.from("places").delete().eq("id", copyId);
+  });
   await check("11g. espace utilisé : seulement MES photos", async () => {
     const mine = await photoFn(B, { action: "usage" });
     const other = await photoFn(D, { action: "usage" });

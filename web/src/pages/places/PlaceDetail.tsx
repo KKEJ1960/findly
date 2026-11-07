@@ -14,11 +14,11 @@ import { usePosition } from '../../hooks/usePosition'
 import { distanceMeters, formatDistance } from '../../lib/geo'
 import { firstName } from '../../lib/people'
 import {
-  copyToMyPlaces,
   deletePlace,
   discoveredOn,
   getPlace,
   getPlaceOwner,
+  saveSharedPlace,
   PLACE_ICONS,
   visitsLabel,
   type Place,
@@ -57,7 +57,6 @@ function Detail({ place }: { place: Place }) {
   const photo = usePlacePhotos(place.photo_public_id ? [place] : null)[place.id] ?? null
   const [shareOpen, setShareOpen] = useState(false)
   const [owner, setOwner] = useState<PlaceOwner | null>(null)
-  const [saved, setSaved] = useState<Place | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const iconLabel = PLACE_ICONS.find((i) => i.name === place.icon)?.label ?? 'Lieu'
@@ -75,7 +74,9 @@ function Detail({ place }: { place: Place }) {
     setBusy(true)
     setError(null)
     try {
-      setSaved(await copyToMyPlaces(place))
+      // Le partage disparaît : on ouvre ma copie à la place.
+      const id = await saveSharedPlace(place.id)
+      navigate(`/lieux/${id}`, { replace: true })
     } catch (err) {
       setError(err instanceof ApiError && err.details ? err.details : 'Impossible d’enregistrer ce lieu. Réessaie.')
     } finally {
@@ -157,10 +158,6 @@ function Detail({ place }: { place: Place }) {
               Supprimer
             </button>
           </div>
-        ) : saved ? (
-          <Link to={`/lieux/${saved.id}`} className={`${ui.secondary} ${ui.full}`} replace>
-            Enregistré ✓ Voir dans mon carnet
-          </Link>
         ) : (
           <button type="button" className={`${ui.secondary} ${ui.full}`} disabled={busy} onClick={() => void saveCopy()}>
             {busy ? 'Enregistrement…' : 'Enregistrer dans mon carnet'}

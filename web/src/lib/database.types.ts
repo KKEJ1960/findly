@@ -286,6 +286,11 @@ export type Database = {
         Args: { p_session_id: string; p_consume?: boolean }
         Returns: boolean
       }
+      /** Lieu partagé → copie dans mon carnet (sans photo) et retrait du partage, une seule fois. */
+      save_shared_place: {
+        Args: { p_place_id: string }
+        Returns: string
+      }
       /** +1 visite, au plus une fois par heure et par lieu (propriétaire). */
       record_visit: {
         Args: { p_place_id: string }

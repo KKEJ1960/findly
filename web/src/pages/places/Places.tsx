@@ -13,7 +13,7 @@ import { ApiError } from '../../lib/api'
 import { markSharedSeen, seenShared } from '../../lib/fun'
 import { useBadges } from '../../hooks/useBadges'
 import { firstName } from '../../lib/people'
-import { copyToMyPlaces, listSharedWithMe, PLACES_LIMIT, visitsLabel, type SharedPlace } from '../../lib/places'
+import { listSharedWithMe, PLACES_LIMIT, saveSharedPlace, visitsLabel, type SharedPlace } from '../../lib/places'
 import { useSession } from '../../session/useSession'
 import ui from '../ui.module.css'
 import styles from './places.module.css'
@@ -40,7 +40,7 @@ export default function Places() {
   const me = session.status === 'ready' ? session.profile : null
   const { places, error, reload } = useMyPlaces(userId)
   const [shared, setShared] = useState<SharedPlace[] | null>(null)
-  const [savedIds, setSavedIds] = useState<string[]>([])
+  const [savedMessage, setSavedMessage] = useState<string | null>(null)
   const [saving, setSaving] = useState<string | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
 
@@ -65,16 +65,22 @@ export default function Places() {
   const { badges } = useBadges(userId)
   const wonBadges = badges?.filter((b) => b.unlocked).length ?? 0
 
-  // « Enregistrer dans mon carnet » : une copie à moi, sans la photo.
+  // « Enregistrer dans mon carnet » : une copie à moi (sans la photo), puis le partage disparaît.
   const saveCopy = async (item: SharedPlace) => {
     setSaving(item.place.id)
     setSaveError(null)
+    setSavedMessage(null)
     try {
-      await copyToMyPlaces(item.place)
-      setSavedIds((ids) => [...ids, item.place.id])
+      await saveSharedPlace(item.place.id)
+      setShared((list) => (list ?? []).filter((s) => s.place.id !== item.place.id))
+      setSavedMessage(`« ${item.place.name} » est maintenant dans ton carnet !`)
       await reload()
     } catch (err) {
-      setSaveError(err instanceof ApiError && err.details ? err.details : 'Impossible d’enregistrer ce lieu. Réessaie.')
+      // Déjà enregistré (autre appareil, double appui) : on le retire de la liste.
+      if (err instanceof ApiError && err.code === 'place_not_found') {
+        setShared((list) => (list ?? []).filter((s) => s.place.id !== item.place.id))
+        await reload()
+      } else setSaveError(err instanceof ApiError && err.details ? err.details : 'Impossible d’enregistrer ce lieu. Réessaie.')
     } finally {
       setSaving(null)
     }
@@ -215,6 +221,12 @@ export default function Places() {
             </ul>
           )}
 
+          {savedMessage && (
+            <p className={styles.savedToast} role="status">
+              {savedMessage}
+            </p>
+          )}
+
           {shared && shared.length > 0 && (
             <section aria-labelledby="shared-title">
               <h2 id="shared-title" className={styles.sectionTitle}>
@@ -254,13 +266,9 @@ export default function Places() {
                       <Link to={`/lieux/${item.place.id}/y-aller`} className={ui.small}>
                         Y aller
                       </Link>
-                      {savedIds.includes(item.place.id) ? (
-                        <span className={`${ui.secondary} ${styles.savedTag}`}>Enregistré ✓</span>
-                      ) : (
-                        <button type="button" className={ui.secondary} disabled={saving !== null} onClick={() => void saveCopy(item)}>
-                          {saving === item.place.id ? '…' : 'Enregistrer'}
-                        </button>
-                      )}
+                      <button type="button" className={ui.secondary} disabled={saving !== null} onClick={() => void saveCopy(item)}>
+                        {saving === item.place.id ? '…' : 'Enregistrer'}
+                      </button>
                     </div>
                   </li>
                 ))}
