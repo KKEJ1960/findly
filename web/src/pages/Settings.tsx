@@ -2,9 +2,12 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { PageHeader } from '../components/PageHeader'
 import { PushSettings } from '../components/PushSettings'
+import { Sheet } from '../components/Sheet'
 import { Switch } from '../components/Switch'
 import { ghostActive, useMySettings, type SaveStatus } from '../hooks/useMySettings'
 import type { FriendRequestsFrom, SessionMinutes } from '../lib/database.types'
+import { formatBytes, getPhotoUsage } from '../lib/photos'
+import { countMyPlaces, deleteAllMyPlaces } from '../lib/places'
 import { useSession } from '../session/useSession'
 import styles from './Settings.module.css'
 import ui from './ui.module.css'
@@ -30,8 +33,94 @@ const GUARANTEES = [
   'Ta position reste floue tant que ton pote est loin',
   'Si tu vois un ami, il te voit aussi',
   'Tu peux arrêter à tout moment',
-  'Aucune position n’est enregistrée',
+  'Les positions de tes recherches ne sont jamais enregistrées',
+  'Tes lieux sont privés : toi seul les vois, sauf si tu les partages avec un ami',
+  'Tu peux supprimer tes lieux et tes photos à tout moment',
 ]
+
+/** Mes lieux : compteurs et suppression de tout. */
+function MyPlacesSection({ userId }: { userId: string | null }) {
+  const [counts, setCounts] = useState<{ places: number; photos: number } | null>(null)
+  const [space, setSpace] = useState<number | null>(null)
+  const [confirm, setConfirm] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!userId) return
+    countMyPlaces(userId)
+      .then((c) => {
+        setCounts(c)
+        // Espace occupé par MES photos chez Cloudinary (seulement s'il y en a).
+        if (c.photos > 0)
+          getPhotoUsage()
+            .then((u) => setSpace(u.bytes))
+            .catch(() => {})
+        else setSpace(0)
+      })
+      .catch(() => setError('Impossible de compter tes lieux.'))
+  }, [userId])
+
+  const removeAll = async () => {
+    if (!userId) return
+    setBusy(true)
+    setError(null)
+    try {
+      await deleteAllMyPlaces(userId)
+      setCounts({ places: 0, photos: 0 })
+      setSpace(0)
+      setConfirm(false)
+    } catch {
+      setError('Impossible de supprimer tes lieux. Réessaie.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Section title="Mes lieux">
+      <div className={styles.stats}>
+        <span>
+          <strong>{counts ? counts.places : '…'}</strong> lieu{counts && counts.places > 1 ? 'x' : ''}
+        </span>
+        <span>
+          <strong>{counts ? counts.photos : '…'}</strong> photo{counts && counts.photos > 1 ? 's' : ''}
+        </span>
+        {counts !== null && counts.photos > 0 && (
+          <span>
+            <strong>{space === null ? '…' : formatBytes(space)}</strong> utilisés
+          </span>
+        )}
+      </div>
+      <Link to="/lieux" className={styles.linkRow}>
+        Voir mon carnet <span aria-hidden="true">›</span>
+      </Link>
+      {counts !== null && counts.places > 0 && (
+        <button type="button" className={styles.dangerRow} onClick={() => setConfirm(true)}>
+          Supprimer tous mes lieux
+        </button>
+      )}
+      {error && (
+        <p className={ui.error} role="alert">
+          {error}
+        </p>
+      )}
+      <Sheet open={confirm} title="Supprimer tous tes lieux ?" onClose={() => setConfirm(false)}>
+        <p className={styles.sheetText}>
+          Tes {counts?.places ?? 0} lieux, leurs photos et leurs partages seront supprimés. C’est définitif.
+        </p>
+        <div className={styles.sheetActions}>
+          <button type="button" className={`${ui.danger} ${ui.full}`} disabled={busy} onClick={() => void removeAll()}>
+            {busy ? 'Suppression…' : 'Tout supprimer'}
+          </button>
+          <button type="button" className={`${ui.secondary} ${ui.full}`} onClick={() => setConfirm(false)}>
+            Annuler
+          </button>
+        </div>
+      </Sheet>
+    </Section>
+  )
+}
 
 function remaining(ghostUntil: string, now: number): string {
   if (ghostUntil === 'infinity') return 'jusqu’à ce que tu le coupes'
@@ -209,6 +298,8 @@ export default function Settings() {
             onChange={(v) => void update({ notify_accepted: v })}
           />
         </Section>
+
+        <MyPlacesSection userId={session.user?.id ?? null} />
 
         <Section title="Confidentialité">
           <Switch

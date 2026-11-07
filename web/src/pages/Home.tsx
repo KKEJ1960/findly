@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { AppHeader } from '../components/AppHeader'
+import { Fanion } from '../components/Fanion'
 import { FindCTA } from '../components/FindCTA'
 import { FriendPickerSheet } from '../components/FriendPickerSheet'
 import { FriendsPanel } from '../components/FriendsPanel'
@@ -62,6 +64,17 @@ export default function Home() {
           ) : (
             <FindCTA openSearch={openSearch} hasFriends={friends.length > 0} onStart={() => openPicker(null)} />
           )}
+
+          <Link to="/lieux/planter" className={styles.plant}>
+            <Fanion icon="flag" color="#3EE0B0" size={30} />
+            <span className={styles.plantText}>
+              <span className={styles.plantTitle}>Planter un fanion</span>
+              <span className={styles.plantSub}>Marque un lieu pour y revenir</span>
+            </span>
+            <span className={styles.plantArrow} aria-hidden="true">
+              ›
+            </span>
+          </Link>
         </div>
 
         <div className={styles.mobileOnly}>

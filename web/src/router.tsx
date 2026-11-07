@@ -2,7 +2,17 @@ import { createBrowserRouter, Navigate } from 'react-router'
 import { RouteError } from './components/RouteError'
 import { UpdateManager } from './components/UpdateManager'
 import { TabLayout } from './layouts/TabLayout'
-import { CreditsPage, FriendSettingsPage, ProfileAvatarPage, SettingsPage } from './lazyPages'
+import {
+  BadgesPage,
+  CreditsPage,
+  FriendSettingsPage,
+  PlaceDetailPage,
+  PlaceGuidePage,
+  PlacesPage,
+  PlantFlagPage,
+  ProfileAvatarPage,
+  SettingsPage,
+} from './lazyPages'
 import AddFriend from './pages/AddFriend'
 import Found from './pages/Found'
 import FriendRequests from './pages/FriendRequests'
@@ -18,7 +28,7 @@ import Search from './pages/Search'
 import { OnboardingGate } from './session/OnboardingGate'
 
 // Les notifications push (Edge Function send-push) ouvrent `/demande/:sessionId`,
-// `/recherche/:sessionId`, `/amis` et `/amis/demandes` : ces chemins doivent rester stables.
+// `/recherche/:sessionId`, `/amis`, `/amis/demandes` et `/lieux/:placeId` : ces chemins doivent rester stables.
 // Le lien d'invitation ouvre `/ajouter?u=<pseudo>&t=<jeton>`.
 export const router = createBrowserRouter([
   {
@@ -36,6 +46,7 @@ export const router = createBrowserRouter([
         children: [
           { path: '/', element: <Home /> },
           { path: '/amis', element: <Friends /> },
+          { path: '/lieux', element: <PlacesPage /> },
           { path: '/profil', element: <Profile /> },
         ],
       },
@@ -51,6 +62,11 @@ export const router = createBrowserRouter([
       { path: '/parametres/amis', element: <FriendSettingsPage /> },
       { path: '/profil/avatar', element: <ProfileAvatarPage /> },
       { path: '/credits', element: <CreditsPage /> },
+      { path: '/lieux/planter', element: <PlantFlagPage /> },
+      { path: '/lieux/badges', element: <BadgesPage /> },
+      { path: '/lieux/:placeId', element: <PlaceDetailPage /> },
+      { path: '/lieux/:placeId/modifier', element: <PlantFlagPage /> },
+      { path: '/lieux/:placeId/y-aller', element: <PlaceGuidePage /> },
       { path: '/installer-ios', element: <InstallIOS /> },
       { path: '*', element: <Navigate to="/" replace /> },
     ],

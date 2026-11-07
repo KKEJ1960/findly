@@ -1,0 +1,64 @@
+/* Fanion sur la carte : le pied du mât est le point exact du lieu. */
+.fanion {
+  line-height: 0;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.45));
+  transform-origin: 22% 100%;
+}
+
+.fanion svg {
+  display: block;
+}
+
+.clickable {
+  cursor: pointer;
+}
+
+.clickable:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 8px;
+}
+
+/* Fanion à placer : il se balance doucement pour inviter à le déplacer. */
+.draft {
+  cursor: grab;
+}
+
+.draft svg {
+  animation: kf-sway 2.4s ease-in-out infinite;
+  transform-origin: 22% 100%;
+}
+
+.draft:active {
+  cursor: grabbing;
+}
+
+@keyframes kf-sway {
+  0%,
+  100% {
+    transform: rotate(-4deg);
+  }
+  50% {
+    transform: rotate(4deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .draft svg {
+    animation: none;
+  }
+}
+
+/* Moi, sans avatar : point clair bordé de bleu. */
+.meDot {
+  width: 18px;
+  height: 18px;
+  border: 3px solid #8fb8ff;
+  border-radius: 50%;
+  background: var(--text);
+  box-shadow: var(--shadow);
+}
+
+.recenter {
+  z-index: 2;
+}

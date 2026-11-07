@@ -48,6 +48,12 @@ const MAP_CREDITS = [
     license: 'Licence BSD-3-Clause',
     url: 'https://maplibre.org',
   },
+  {
+    name: 'Cloudinary',
+    author: 'Hébergement privé des photos de tes lieux',
+    license: 'Photos visibles seulement par toi et les amis à qui tu partages le lieu',
+    url: 'https://cloudinary.com',
+  },
 ]
 
 type Credit = (typeof CREDITS)[number]

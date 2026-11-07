@@ -422,6 +422,11 @@ verify_jwt = false
 [functions.route]
 verify_jwt = true
 
+# Photos des lieux (Cloudinary) : le jeton de l'utilisateur est vérifié DANS la fonction,
+# car l'action « delete » vient de la base (pg_net, en-tête x-webhook-secret).
+[functions.place-photo]
+verify_jwt = false
+
 # Modèles d'email avec code à 6 chiffres ({{ .Token }}), en local.
 # Sur le projet hébergé : copier le contenu de ces fichiers dans le dashboard.
 [auth.email.template.confirmation]

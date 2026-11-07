@@ -1,0 +1,77 @@
+.level {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
+}
+
+.badge {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--c);
+  color: var(--on-accent);
+  font-size: 22px;
+  font-weight: 800;
+  box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--c);
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.row strong {
+  font-family: var(--font-display);
+  font-size: 18px;
+}
+
+.count {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.bar {
+  display: block;
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--r-button);
+  background: var(--surface-2);
+}
+
+.bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--c);
+  transition: width 600ms cubic-bezier(0.2, 1, 0.4, 1);
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar span {
+    transition: none;
+  }
+}

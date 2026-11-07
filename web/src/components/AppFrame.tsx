@@ -4,7 +4,7 @@ import { useFriendRequestCount } from '../hooks/useFriendRequestCount'
 import { useSession } from '../session/useSession'
 import { Avatar } from './Avatar'
 import styles from './AppFrame.module.css'
-import { FriendsIcon, HomeIcon, PhoneIcon, PinIcon, PlusIcon, ProfileIcon, SettingsIcon } from './icons'
+import { FlagIcon, FriendsIcon, HomeIcon, PhoneIcon, PinIcon, PlusIcon, ProfileIcon, SettingsIcon } from './icons'
 import { Illustration } from './Illustration'
 import { QrCode } from './QrCode'
 import { Sheet } from './Sheet'
@@ -78,6 +78,10 @@ function SideNav() {
         <span className={styles.label}>
           Amis{requestCount > 0 && <span className="sr-only">, {requestCount} demande{requestCount > 1 ? 's' : ''} en attente</span>}
         </span>
+      </NavLink>
+      <NavLink to="/lieux" className={navClass} title="Mes lieux">
+        <FlagIcon />
+        <span className={styles.label}>Lieux</span>
       </NavLink>
       <NavLink to="/ajouter" className={navClass} title="Ajouter un pote">
         <PlusIcon />

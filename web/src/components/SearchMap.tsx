@@ -8,11 +8,12 @@ import { useEffect, useRef, useState } from 'react'
 import { avatarBackground, renderAvatar, sanitizeAvatarConfig } from '../lib/avatar'
 import { circlePolygon, type LatLng } from '../lib/geo'
 import { initials } from '../lib/people'
+import { addBuildings, followCamera, NavPuck, setNavStyle, type NavView } from './mapNavigation'
 import styles from './SearchMap.module.css'
 
 setWorkerUrl(workerUrl)
 
-const STYLE_URL = 'https://tiles.openfreemap.org/styles/dark'
+export const STYLE_URL = 'https://tiles.openfreemap.org/styles/dark'
 export const MAP_ATTRIBUTION =
   '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> · ' +
   '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> · ' +
@@ -22,6 +23,15 @@ export const MAP_ATTRIBUTION =
 // Couleurs de tokens.css (la carte est dessinée en WebGL : pas de variables CSS).
 const ACCENT = '#ff5a1f'
 const PALETTE: Record<string, string> = { background: '#121110', water: '#17202a' }
+
+/** Fond et eau aux couleurs de Findly (à appeler au chargement du style). */
+export function recolorBase(map: MapLibre) {
+  for (const layer of map.getStyle().layers ?? []) {
+    const color = PALETTE[layer.id]
+    if (!color) continue
+    map.setPaintProperty(layer.id, layer.type === 'background' ? 'background-color' : 'fill-color', color)
+  }
+}
 
 export type MapPerson = {
   name: string
@@ -47,11 +57,13 @@ type Props = {
   bottomInset: number
   /** Largeur (px) cachée à droite par le panneau latéral (ordinateur). */
   rightInset?: number
+  /** Guidage pas à pas : caméra qui suit, flèche à la place de mon avatar. */
+  nav?: NavView | null
 }
 
 const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] }
 
-function markerElement(person: MapPerson, isMe: boolean): HTMLElement {
+export function markerElement(person: MapPerson, isMe: boolean): HTMLElement {
   const el = document.createElement('div')
   el.className = `${styles.marker} ${isMe ? styles.me : ''}`
   el.style.background = avatarBackground(person.config, person.color)
@@ -68,13 +80,14 @@ function markerElement(person: MapPerson, isMe: boolean): HTMLElement {
   return el
 }
 
-export default function SearchMap({ me, peer, line, dashed = false, fitKey, bottomInset, rightInset = 0 }: Props) {
+export default function SearchMap({ me, peer, line, dashed = false, fitKey, bottomInset, rightInset = 0, nav = null }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibre | null>(null)
   const markersRef = useRef<{ me: Marker | null; peer: Marker | null }>({ me: null, peer: null })
   const [ready, setReady] = useState(false)
   const [followed, setFollowed] = useState(true) // recadrage auto tant que l'utilisateur ne déplace pas la carte
   const [failed, setFailed] = useState(false)
+  const puck = useRef<NavPuck | null>(null)
 
   // ------------------------------------------------------------------ Création de la carte
   useEffect(() => {
@@ -100,11 +113,8 @@ export default function SearchMap({ me, peer, line, dashed = false, fitKey, bott
     map.on('dragstart', () => setFollowed(false))
 
     map.on('load', () => {
-      for (const layer of map.getStyle().layers ?? []) {
-        const color = PALETTE[layer.id]
-        if (!color) continue
-        map.setPaintProperty(layer.id, layer.type === 'background' ? 'background-color' : 'fill-color', color)
-      }
+      recolorBase(map)
+      addBuildings(map)
       // Cercles de précision : orange pour l'ami, clair pour moi.
       map.addSource('zone', { type: 'geojson', data: EMPTY })
       map.addLayer({
@@ -139,6 +149,8 @@ export default function SearchMap({ me, peer, line, dashed = false, fitKey, bott
     mapRef.current = map
 
     return () => {
+      puck.current?.remove()
+      puck.current = null
       markersRef.current.me?.remove()
       markersRef.current.peer?.remove()
       markersRef.current = { me: null, peer: null }
@@ -200,10 +212,33 @@ export default function SearchMap({ me, peer, line, dashed = false, fitKey, bott
     map.setPaintProperty('route', 'line-dasharray', dashed ? [1.5, 1.5] : [1, 0])
   }, [ready, line, dashed])
 
+  // ------------------------------------------------------------------ Guidage
+  const navOn = nav !== null
+  useEffect(() => {
+    const map = mapRef.current
+    if (!ready || !map) return
+    setNavStyle(map, navOn)
+    markersRef.current.me?.getElement().style.setProperty('visibility', navOn ? 'hidden' : 'visible')
+    if (!navOn) {
+      puck.current?.remove()
+      puck.current = null
+    }
+    setFollowed(true)
+  }, [ready, navOn])
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!ready || !map || !nav) return
+    puck.current ??= new NavPuck(map, nav.position)
+    puck.current.moveTo(nav.position, nav.heading)
+    if (followed) followCamera(map, nav, rightInset)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- relancé à chaque nouvelle position ou cap
+  }, [ready, nav?.position.lat, nav?.position.lng, nav?.heading, nav?.zoom, followed, rightInset])
+
   // ------------------------------------------------------------------ Cadrage
   useEffect(() => {
     const map = mapRef.current
-    if (!map || !followed) return
+    if (!map || !followed || navOn) return
     const points: [number, number][] = []
     if (me.position) points.push([me.position.lng, me.position.lat])
     if (peer.position) points.push([peer.position.lng, peer.position.lat])
@@ -217,7 +252,7 @@ export default function SearchMap({ me, peer, line, dashed = false, fitKey, bott
     map.fitBounds(bounds, { padding: { top: 110, bottom: bottomInset + 70, left: 50, right: rightInset + 50 }, maxZoom: 16, duration: 600 })
     // Recadre sur un nouvel élément (fitKey), pas à chaque petit déplacement.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fitKey, followed, ready, bottomInset > 0, rightInset])
+  }, [fitKey, followed, ready, bottomInset > 0, rightInset, navOn])
 
   return (
     <div className={styles.wrap}>

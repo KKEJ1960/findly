@@ -8,11 +8,31 @@
 export type Point = { lat: number; lng: number };
 export type Mode = "walk" | "bike" | "car" | "transit";
 
+/** Qui autorise le calcul : une recherche active, ou un lieu (null : nommer un nouveau fanion). */
+export type RouteAccess = { sessionId: string } | { placeId: string | null };
+
 export type RouteRequest =
-  | { action: "route"; sessionId: string; from: Point; to: Point; mode: Mode }
-  | { action: "reverse"; sessionId: string; point: Point };
+  | { action: "route"; access: RouteAccess; from: Point; to: Point; mode: Mode }
+  | { action: "reverse"; access: RouteAccess; point: Point; detail: "city" | "place" };
 
 export type TransitLine = { label: string; mode: string; color: string | null; textColor: string | null };
+
+/**
+ * Étape du guidage pas à pas (openrouteservice) : la manœuvre a lieu au point
+ * geometry[0][wayPoints[0]]. type : 0 gauche, 1 droite, 2 franchement à gauche,
+ * 3 franchement à droite, 4 légèrement à gauche, 5 légèrement à droite, 6 tout droit,
+ * 7 entrer dans un rond-point, 8 sortir du rond-point, 9 demi-tour, 10 arrivée,
+ * 11 départ, 12 rester à gauche, 13 rester à droite.
+ */
+export type RouteStep = {
+  type: number;
+  instruction: string;
+  name: string;
+  distance: number;
+  duration: number;
+  wayPoints: [number, number];
+  exit?: number;
+};
 
 export type RouteResult = {
   mode: Mode;
@@ -23,9 +43,12 @@ export type RouteResult = {
   /** Tracé : une liste de lignes [lng, lat]. */
   geometry: [number, number][][];
   transit?: { transfers: number; lines: TransitLine[] };
+  /** Guidage pas à pas (à pied, vélo, voiture). */
+  steps?: RouteStep[];
 };
 
 export type ReverseResult = { city: string | null; country: string | null };
+export type PlaceNameResult = { name: string | null; city: string | null };
 
 export const ORS_PROFILE: Record<Exclude<Mode, "transit">, string> = {
   walk: "foot-walking",
@@ -43,18 +66,31 @@ function parsePoint(value: unknown): Point | null {
   return { lat: p.lat, lng: p.lng };
 }
 
+/** sessionId ou placeId valide ; undefined si aucun des deux ; null si invalide. */
+function parseAccess(b: Record<string, unknown>): RouteAccess | null | undefined {
+  if (b.sessionId !== undefined) return typeof b.sessionId === "string" && UUID.test(b.sessionId) ? { sessionId: b.sessionId } : null;
+  if (b.placeId !== undefined) return typeof b.placeId === "string" && UUID.test(b.placeId) ? { placeId: b.placeId } : null;
+  return undefined;
+}
+
 /** Requête du navigateur → requête validée, ou null (400). */
 export function parseRequest(body: unknown): RouteRequest | null {
   const b = body as Record<string, unknown> | null;
-  if (!b || typeof b.sessionId !== "string" || !UUID.test(b.sessionId)) return null;
+  if (!b) return null;
+  const access = parseAccess(b);
+  if (access === null) return null;
   if (b.action === "reverse") {
     const point = parsePoint(b.point);
-    return point ? { action: "reverse", sessionId: b.sessionId, point } : null;
+    const detail = b.detail === "place" ? "place" : "city";
+    // Sans recherche ni lieu : seulement pour nommer un nouveau fanion.
+    if (!point || (access === undefined && detail !== "place")) return null;
+    return { action: "reverse", access: access ?? { placeId: null }, point, detail };
   }
+  if (!access || ("placeId" in access && access.placeId === null)) return null;
   if (b.action !== "route" || typeof b.mode !== "string" || !MODES.has(b.mode)) return null;
   const from = parsePoint(b.from);
   const to = parsePoint(b.to);
-  return from && to ? { action: "route", sessionId: b.sessionId, from, to, mode: b.mode as Mode } : null;
+  return from && to ? { action: "route", access, from, to, mode: b.mode as Mode } : null;
 }
 
 /** Boîte englobante de l'Île-de-France (même valeur que web/src/lib/geo.ts). */
@@ -65,7 +101,7 @@ export function isInIleDeFrance({ lat, lng }: Point): boolean {
 /** Clé de cache (≈ 10 m) : deux demandes presque identiques partagent le résultat. */
 export function cacheKey(req: RouteRequest): string {
   const r = (p: Point) => `${p.lat.toFixed(4)},${p.lng.toFixed(4)}`;
-  return req.action === "reverse" ? `rev|${r(req.point)}` : `${req.mode}|${r(req.from)}|${r(req.to)}`;
+  return req.action === "reverse" ? `rev-${req.detail}|${r(req.point)}` : `${req.mode}|${r(req.from)}|${r(req.to)}`;
 }
 
 function haversine(a: [number, number], b: [number, number]): number {
@@ -95,11 +131,28 @@ export function parseOrsDirections(json: unknown, mode: Exclude<Mode, "transit">
   const coords = feature?.geometry?.coordinates;
   if (!Array.isArray(coords) || !coords.every(isCoord)) return null;
   const line = coords.map((c: [number, number]) => [c[0], c[1]] as [number, number]);
+  const steps: RouteStep[] = [];
+  for (const segment of Array.isArray(feature?.properties?.segments) ? feature.properties.segments : []) {
+    for (const s of Array.isArray(segment?.steps) ? segment.steps : []) {
+      const wp = s?.way_points;
+      if (!Array.isArray(wp) || wp.length !== 2 || !wp.every((i: unknown) => Number.isInteger(i) && (i as number) >= 0 && (i as number) < line.length)) continue;
+      steps.push({
+        type: Number.isInteger(s.type) ? s.type : 6,
+        instruction: typeof s.instruction === "string" ? s.instruction.slice(0, 160) : "",
+        name: typeof s.name === "string" && s.name !== "-" ? s.name.slice(0, 80) : "",
+        distance: typeof s.distance === "number" ? s.distance : 0,
+        duration: typeof s.duration === "number" ? s.duration : 0,
+        wayPoints: [wp[0], wp[1]],
+        ...(Number.isInteger(s.exit_number) ? { exit: s.exit_number } : {}),
+      });
+    }
+  }
   return {
     mode,
     distance: typeof summary?.distance === "number" ? summary.distance : lineLength(line),
     duration: typeof summary?.duration === "number" ? summary.duration : 0,
     geometry: [line],
+    ...(steps.length ? { steps } : {}),
   };
 }
 
@@ -165,4 +218,17 @@ export function parseReverse(json: unknown): ReverseResult {
     city: pick(p.locality, p.localadmin, p.county, p.region, p.name),
     country: pick(p.country),
   };
+}
+
+/** Nom proposé pour un fanion : lieu nommé, rue, quartier ou ville la plus proche. */
+export function parseReversePlace(json: unknown): PlaceNameResult {
+  // deno-lint-ignore no-explicit-any
+  const p = (json as any)?.features?.[0]?.properties ?? {};
+  const text = (v: unknown) => (typeof v === "string" && v.trim() !== "" ? v.trim() : null);
+  const city = text(p.locality) ?? text(p.localadmin) ?? text(p.county);
+  let name: string | null;
+  if (p.layer === "address") name = text(p.street) ?? text(p.name);
+  else name = text(p.name) ?? text(p.street) ?? text(p.neighbourhood) ?? city;
+  if (name && name.length > 40) name = name.slice(0, 40).trim();
+  return { name, city };
 }

@@ -1,0 +1,253 @@
+.screen {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: calc(env(safe-area-inset-top) + 24px) var(--gutter) calc(env(safe-area-inset-bottom) + 24px);
+  background: var(--bg);
+  text-align: center;
+  animation: kf-fade-in 200ms ease-out both;
+}
+
+.stage {
+  position: relative;
+  display: grid;
+  place-items: end center;
+  width: 240px;
+  height: 230px;
+}
+
+/* Le fanion tombe puis rebondit ; le pied du mât (22 %) reste le pivot. */
+.fanion {
+  position: relative;
+  z-index: 2;
+  margin-bottom: 26px;
+  left: 34px;
+  transform-origin: 22% 100%;
+  animation: kf-plant 900ms cubic-bezier(0.3, 0, 0.3, 1) both;
+}
+
+.ground {
+  position: absolute;
+  bottom: 22px;
+  left: 50%;
+  width: 120px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  transform: translateX(-50%);
+}
+
+/* Onde au sol, au moment de l'impact. */
+.wave {
+  position: absolute;
+  bottom: 22px;
+  left: 50%;
+  width: 120px;
+  height: 18px;
+  border: 3px solid var(--c);
+  border-radius: 50%;
+  opacity: 0;
+  transform: translateX(-50%);
+  animation: kf-wave 900ms ease-out 480ms both;
+}
+
+.late {
+  animation-delay: 680ms;
+}
+
+/* Petites étincelles à la couleur du lieu. */
+.spark {
+  position: absolute;
+  bottom: 40px;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--c);
+  opacity: 0;
+  animation: kf-spark 700ms ease-out 500ms both;
+  --angle: calc(var(--i) * 36deg - 90deg);
+}
+
+.title {
+  font-size: 34px;
+  letter-spacing: -0.02em;
+  animation: kf-rise 400ms ease-out 550ms both;
+}
+
+.subtitle {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: 320px;
+  color: var(--muted);
+  font-weight: 600;
+  animation: kf-rise 400ms ease-out 650ms both;
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 340px;
+  margin-top: 16px;
+  animation: kf-rise 400ms ease-out 750ms both;
+}
+
+@keyframes kf-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes kf-plant {
+  0% {
+    opacity: 0;
+    transform: translateY(-160px) rotate(-12deg);
+  }
+  45% {
+    opacity: 1;
+    transform: translateY(0) rotate(0) scaleY(1);
+  }
+  58% {
+    transform: translateY(0) scaleY(0.86) scaleX(1.08);
+  }
+  72% {
+    transform: translateY(-18px) rotate(4deg) scaleY(1.04);
+  }
+  86% {
+    transform: translateY(0) rotate(-2deg);
+  }
+  100% {
+    transform: translateY(0) rotate(0);
+  }
+}
+
+@keyframes kf-wave {
+  from {
+    opacity: 0.9;
+    transform: translateX(-50%) scale(0.6);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(-50%) scale(2.1);
+  }
+}
+
+@keyframes kf-spark {
+  from {
+    opacity: 1;
+    transform: translateX(-50%) rotate(var(--angle)) translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(-50%) rotate(var(--angle)) translateX(90px);
+  }
+}
+
+@keyframes kf-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+/* Tampon de passeport : tombe de haut, s'écrase (CLAC !) un peu de travers. */
+.stamp {
+  position: absolute;
+  top: 0;
+  left: -44px;
+  z-index: 3;
+  color: var(--c);
+  opacity: 0;
+  transform: rotate(-14deg) scale(2.6);
+  animation: kf-stamp 420ms cubic-bezier(0.5, 0, 0.75, 0) 950ms forwards;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.4));
+}
+
+.stamp svg {
+  display: block;
+}
+
+.stampArc {
+  fill: currentColor;
+  font-family: var(--font-display);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+.stampMain {
+  fill: currentColor;
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+/* La scène tremble au moment de l'impact. */
+.shake {
+  animation: kf-shake 260ms ease-out 1370ms;
+}
+
+@keyframes kf-stamp {
+  0% {
+    opacity: 0;
+    transform: rotate(-14deg) scale(2.6);
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.95;
+    transform: rotate(-14deg) scale(1);
+  }
+}
+
+@keyframes kf-shake {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  25% {
+    transform: translate(-4px, 3px);
+  }
+  50% {
+    transform: translate(3px, -2px);
+  }
+  75% {
+    transform: translate(-2px, 1px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen,
+  .fanion,
+  .title,
+  .subtitle,
+  .actions {
+    animation: none;
+  }
+
+  .wave,
+  .spark {
+    display: none;
+  }
+
+  .shake {
+    animation: none;
+  }
+
+  .stamp {
+    animation: none;
+    opacity: 0.95;
+    transform: rotate(-14deg) scale(1);
+  }
+}

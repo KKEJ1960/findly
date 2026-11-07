@@ -1,0 +1,373 @@
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Navigate, useNavigate, useParams } from 'react-router'
+import { Fanion } from '../../components/Fanion'
+import { FanionCelebration } from '../../components/FanionCelebration'
+import { AccuracyWarning } from '../../components/GpsStatus'
+import { ChevronLeftIcon } from '../../components/icons'
+import { LocationHelp } from '../../components/LocationHelp'
+import { NavigationHud } from '../../components/NavigationHud'
+import { PageSkeleton } from '../../components/PageSkeleton'
+import { PlaceLastMeter } from '../../components/PlaceLastMeter'
+import { Sheet } from '../../components/Sheet'
+import { useCompass } from '../../hooks/useCompass'
+import { DESKTOP_QUERY, useMediaQuery } from '../../hooks/useMediaQuery'
+import { useMySettings } from '../../hooks/useMySettings'
+import { usePosition } from '../../hooks/usePosition'
+import { useNavigation } from '../../hooks/useNavigation'
+import { useRoute } from '../../hooks/useRoute'
+import { useWakeLock } from '../../hooks/useWakeLock'
+import { maneuverText, nextManeuver, buildTrack, snapToTrack } from '../../lib/navigation'
+import { distanceMeters, formatDistance, formatDuration, isInIleDeFrance } from '../../lib/geo'
+import { getPlace, recordVisit, type Place } from '../../lib/places'
+import { MODE_LABEL, navigationLinks, ROUTE_ERROR_TEXT, type RoutedMode } from '../../lib/route'
+import { levelHint, levelTopper, placeLevel } from '../../lib/fun'
+import { arrivedSound, audioReady, buzz, fanfare, stampSound, unlockAudio } from '../../lib/sound'
+import { speak, stopSpeaking, voiceSupported } from '../../lib/voice'
+import { useSession } from '../../session/useSession'
+import search from '../search.module.css'
+import ui from '../ui.module.css'
+import styles from './places.module.css'
+
+const PlacesMap = lazy(() => import('../../components/PlacesMap'))
+
+/** Dernier mètre : ouvert sous 50 m, refermé au-delà de 70 m. */
+const LAST_METER_IN_M = 50
+const LAST_METER_OUT_M = 70
+/** « Tu y es ! » sous 15 m. */
+const ARRIVED_M = 15
+
+const MODES: RoutedMode[] = ['walk', 'bike', 'car', 'transit']
+
+function defaultMode(distance: number, bothInIdf: boolean): RoutedMode {
+  if (distance < 2_000) return 'walk'
+  return bothInIdf ? 'transit' : 'car'
+}
+
+/** /lieux/:placeId/y-aller : guidage vers un lieu. Ma position n'est jamais enregistrée. */
+export default function PlaceGuide() {
+  const { placeId } = useParams()
+  const [place, setPlace] = useState<Place | null | undefined>(undefined)
+
+  useEffect(() => {
+    if (!placeId) return
+    getPlace(placeId)
+      .then(setPlace)
+      .catch(() => setPlace(null))
+  }, [placeId])
+
+  if (place === undefined) return <PageSkeleton />
+  if (place === null) return <Navigate to="/lieux" replace />
+  return <Guide place={place} />
+}
+
+function Guide({ place }: { place: Place }) {
+  const session = useSession()
+  const navigate = useNavigate()
+  const me = session.status === 'ready' ? session.profile : null
+  const mine = place.user_id === session.user?.id
+  const { settings } = useMySettings(session.user?.id ?? null)
+  const isDesktop = useMediaQuery(DESKTOP_QUERY)
+  /** visits : visites après celle-ci (null : lieu partagé, pas compté) ; levelUp : nouveau niveau atteint. */
+  const [arrived, setArrived] = useState<{ visits: number | null; counted: boolean; levelUp: boolean; at: number } | null>(null)
+  const { fix, status, retry } = usePosition(arrived === null)
+
+  const distance = fix ? distanceMeters(fix, place) : null
+  const bothInIdf = !!fix && isInIleDeFrance(fix) && isInIleDeFrance(place)
+  const [mode, setMode] = useState<RoutedMode | null>(null)
+  const effectiveMode: RoutedMode = mode ?? (distance !== null ? defaultMode(distance, bothInIdf) : 'walk')
+  // ---------------------------------------------------------------- Navigation pas à pas
+  const [navigating, setNavigating] = useState(false)
+  const [voiceOn, setVoiceOn] = useState(true)
+  const [reroute, setReroute] = useState(0)
+  const compass = useCompass()
+  const route = useRoute({ placeId: place.id }, fix, place, effectiveMode, !!fix && arrived === null && (distance ?? 0) >= LAST_METER_IN_M, {
+    auto: !navigating,
+    reroute,
+  })
+  const nav = useNavigation({
+    active: navigating,
+    route: route.result,
+    fix,
+    mode: effectiveMode,
+    destination: 'à ton fanion',
+    voice: navigating && voiceOn && (settings?.sound_enabled ?? true),
+    compassHeading: compass.heading,
+    onReroute: () => setReroute((r) => r + 1),
+  })
+  const screenOn = useWakeLock(navigating)
+  const canNavigate = !!route.result?.steps?.length && effectiveMode !== 'transit'
+
+  const start = () => {
+    // Pendant le toucher : son, voix et boussole (iPhone) sont débloqués ici.
+    unlockAudio()
+    if (compass.status === 'needs-permission') void compass.enable()
+    if (route.result && fix && (settings?.sound_enabled ?? true)) {
+      const track = buildTrack(route.result.geometry[0] ?? [])
+      const snap = snapToTrack(track, fix)
+      const first = snap && route.result.steps ? nextManeuver(route.result.steps, track, snap) : null
+      speak(`C’est parti !${first ? ` ${maneuverText(first.step, 'à ton fanion')}.` : ''}`)
+    }
+    setNavigating(true)
+  }
+  const quit = () => {
+    stopSpeaking()
+    setNavigating(false)
+  }
+  const links = navigationLinks(place, effectiveMode)
+  const [goOpen, setGoOpen] = useState(false)
+
+  // ---------------------------------------------------------------- Dernier mètre
+  const [inLastMeter, setInLastMeter] = useState(false)
+  const [lastMeterDismissed, setLastMeterDismissed] = useState(false)
+  useEffect(() => {
+    if (distance === null || distance > LAST_METER_OUT_M) {
+      setInLastMeter(false)
+      setLastMeterDismissed(false)
+    } else if (distance < LAST_METER_IN_M) {
+      setInLastMeter(true)
+    }
+  }, [distance])
+
+  // ---------------------------------------------------------------- « Tu y es ! »
+  const arriving = useRef(false)
+  useEffect(() => {
+    if (distance === null || distance >= ARRIVED_M || arriving.current) return
+    arriving.current = true
+    const soundOn = (settings?.sound_enabled ?? true) && audioReady()
+    if (soundOn) arrivedSound()
+    buzz([60, 40, 120])
+    if (!mine) {
+      setArrived({ visits: null, counted: false, levelUp: false, at: Date.now() })
+      return
+    }
+    const before = place.visits_count
+    recordVisit(place.id)
+      .then((r) => {
+        const levelUp = r.counted && placeLevel(r.visits_count).key !== placeLevel(before).key
+        setArrived({ visits: r.visits_count, counted: r.counted, levelUp, at: Date.now() })
+        // Le tampon s'écrase (CLAC !) au moment où il touche l'écran ; fanfare si nouveau niveau.
+        setTimeout(() => {
+          if (soundOn) stampSound()
+          buzz(90)
+        }, 1370)
+        if (levelUp && soundOn) setTimeout(fanfare, 1800)
+      })
+      .catch(() => setArrived({ visits: null, counted: false, levelUp: false, at: Date.now() }))
+  }, [distance, mine, place.id, place.visits_count, settings?.sound_enabled])
+
+  // Retour automatique à la fiche.
+  useEffect(() => {
+    if (!arrived) return
+    const timer = setTimeout(() => navigate(`/lieux/${place.id}`, { replace: true }), 6000)
+    return () => clearTimeout(timer)
+  }, [arrived, navigate, place.id])
+
+  // Hauteur du panneau → cadrage.
+  const panelRef = useRef<HTMLElement>(null)
+  const [panelHeight, setPanelHeight] = useState(0)
+  useEffect(() => {
+    const panel = panelRef.current
+    if (!panel) return
+    const observer = new ResizeObserver(() => setPanelHeight(panel.offsetHeight))
+    observer.observe(panel)
+    return () => observer.disconnect()
+  }, [])
+
+  if (arrived) {
+    return (
+      <FanionCelebration
+        icon={place.icon}
+        color={place.color}
+        topper={arrived.visits !== null ? levelTopper(arrived.visits) : null}
+        stamp={
+          arrived.visits !== null
+            ? {
+                top: place.name.length > 16 ? `${place.name.toUpperCase().slice(0, 15)}…` : place.name.toUpperCase(),
+                bottom: new Date(arrived.at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }).toUpperCase(),
+              }
+            : null
+        }
+        title={arrived.levelUp && arrived.visits !== null ? `${placeLevel(arrived.visits).label} !` : 'Tu y es !'}
+        subtitle={
+          <>
+            <span>{place.name}</span>
+            {arrived.visits !== null && (
+              <span>
+                {!arrived.counted
+                  ? 'Visite déjà comptée il y a moins d’une heure'
+                  : arrived.visits === 1
+                    ? 'Première visite tamponnée !'
+                    : `${arrived.visits}e visite tamponnée`}
+              </span>
+            )}
+            {arrived.visits !== null && <span>{levelHint(arrived.visits)}</span>}
+          </>
+        }
+      >
+        <button type="button" className={`${ui.primary} ${ui.full}`} onClick={() => navigate(`/lieux/${place.id}`, { replace: true })}>
+          Retour à la fiche
+        </button>
+      </FanionCelebration>
+    )
+  }
+
+  let summary: ReactNode = null
+  if (!fix) summary = <span className={search.muted}>Recherche de ta position…</span>
+  else if (distance !== null && distance < LAST_METER_IN_M) summary = <span className={search.muted}>Tu es tout près : suis la flèche.</span>
+  else if (route.outsideIdf) summary = <span className={search.muted}>Les transports sont calculés par ton appli GPS.</span>
+  else if (route.result) {
+    summary = (
+      <>
+        <span className={search.summary}>
+          {formatDuration(route.result.duration)} · {formatDistance(route.result.distance)}
+        </span>
+        {route.result.transit && (
+          <span className={search.lines}>
+            {route.result.transit.lines.map((l, i) => (
+              <span key={`${l.label}-${i}`} className={search.line} style={{ background: l.color ?? 'var(--surface-2)', color: l.textColor ?? 'var(--text)' }}>
+                {l.label}
+              </span>
+            ))}
+          </span>
+        )}
+        {route.error && <span className={search.muted}>{ROUTE_ERROR_TEXT[route.error]}</span>}
+      </>
+    )
+  } else if (route.loading) summary = <span className={search.muted}>Calcul de l’itinéraire…</span>
+  else if (route.error) summary = <span className={search.muted}>{ROUTE_ERROR_TEXT[route.error]}</span>
+
+  const line = route.result?.geometry ?? null
+
+  return (
+    <div className={search.mapScreen} style={{ ['--map-panel-height' as string]: `${isDesktop ? 0 : panelHeight}px` }}>
+      <Suspense fallback={null}>
+        <PlacesMap
+          me={fix}
+          meAvatar={me ? { name: me.display_name, color: me.avatar_color, config: me.avatar_config } : null}
+          places={[place]}
+          line={line}
+          nav={navigating && nav.position ? { position: nav.position, heading: nav.heading, zoom: nav.zoom, top: 200, bottom: 130 } : null}
+          fitKey={`${!!fix}|${effectiveMode}|${line ? line.length : 0}|${route.result?.duration ?? ''}`}
+          bottomInset={isDesktop ? 0 : panelHeight}
+          rightInset={isDesktop ? 380 : 0}
+        />
+      </Suspense>
+
+      {navigating && (
+        <NavigationHud
+          upcoming={nav.upcoming}
+          remaining={nav.remaining}
+          offRoute={nav.offRoute}
+          destination="à ton fanion"
+          voice={voiceOn}
+          voiceAvailable={voiceSupported()}
+          onToggleVoice={() => {
+            if (voiceOn) stopSpeaking()
+            setVoiceOn((v) => !v)
+          }}
+          onQuit={quit}
+          screenLocked={screenOn}
+        />
+      )}
+
+      <header className={search.topBar} hidden={navigating}>
+        <button type="button" className={search.roundButton} onClick={() => navigate(`/lieux/${place.id}`, { replace: true })} aria-label="Retour à la fiche">
+          <ChevronLeftIcon />
+        </button>
+        <span className={search.topTitle}>
+          <span className={search.topName}>{place.name}</span>
+          <span className={search.topMeta}>Y retourner</span>
+        </span>
+      </header>
+
+      <section ref={panelRef} className={search.panel} aria-label="Guidage" hidden={navigating}>
+        <div className={styles.guideFanion}>
+          <Fanion icon={place.icon} color={place.color} size={40} />
+          <span>
+            <span className={search.bigValue}>{distance !== null ? formatDistance(distance) : '—'}</span>
+            <span className={search.muted}> jusqu’au fanion</span>
+          </span>
+        </div>
+        {fix && <AccuracyWarning accuracy={fix.accuracy} />}
+
+        <div className={search.chips} role="radiogroup" aria-label="Moyen de transport">
+          {MODES.map((m) => (
+            <button key={m} type="button" role="radio" aria-checked={effectiveMode === m} className={search.chip} onClick={() => setMode(m)}>
+              {MODE_LABEL[m]}
+            </button>
+          ))}
+        </div>
+
+        <div className={search.summaryBlock} aria-live="polite">
+          {summary}
+        </div>
+
+        <div className={search.panelActions}>
+          {canNavigate ? (
+            <>
+              <button type="button" className={`${ui.primary} ${search.grow}`} onClick={start}>
+                Démarrer
+              </button>
+              <button type="button" className={ui.secondary} onClick={() => setGoOpen(true)}>
+                Autre appli
+              </button>
+            </>
+          ) : route.outsideIdf ? (
+            <a className={`${ui.primary} ${search.grow}`} href={links.google} target="_blank" rel="noopener">
+              Ouvrir Google Maps
+            </a>
+          ) : (
+            <button type="button" className={`${ui.primary} ${search.grow}`} onClick={() => setGoOpen(true)}>
+              Y aller avec…
+            </button>
+          )}
+          <button type="button" className={ui.secondary} onClick={() => navigate(`/lieux/${place.id}`, { replace: true })}>
+            Arrêter
+          </button>
+        </div>
+      </section>
+
+      <Sheet open={goOpen} title="Y aller avec…" onClose={() => setGoOpen(false)}>
+        <div className={search.goList}>
+          <a className={`${ui.secondary} ${ui.full}`} href={links.waze} target="_blank" rel="noopener">
+            Waze
+          </a>
+          <a className={`${ui.secondary} ${ui.full}`} href={links.google} target="_blank" rel="noopener">
+            Google Maps
+          </a>
+          <a className={`${ui.secondary} ${ui.full}`} href={links.apple} target="_blank" rel="noopener">
+            Plans
+          </a>
+        </div>
+      </Sheet>
+
+      {inLastMeter && !lastMeterDismissed && fix && distance !== null && (
+        <PlaceLastMeter
+          name={place.name}
+          icon={place.icon}
+          color={place.color}
+          me={fix}
+          target={place}
+          distance={distance}
+          accuracy={fix.accuracy}
+          beepsEnabled={settings?.beeps_enabled ?? true}
+          onClose={() => setLastMeterDismissed(true)}
+        />
+      )}
+      {inLastMeter && lastMeterDismissed && (
+        <button type="button" className={search.lastMeterChip} onClick={() => setLastMeterDismissed(false)}>
+          Dernier mètre
+        </button>
+      )}
+
+      {status === 'denied' && (
+        <LocationHelp
+          reason="Sans elle, impossible de te guider jusqu’au fanion. Elle n’est jamais enregistrée."
+          stopLabel="Retour à la fiche"
+          onRetry={retry}
+          onStop={() => navigate(`/lieux/${place.id}`, { replace: true })}
+        />
+      )}
+    </div>
+  )
+}

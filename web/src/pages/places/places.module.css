@@ -1,0 +1,755 @@
+/* « Mes lieux » : onglet Lieux (carnet, carte), fiche, planter, guidage. */
+
+/* ------------------------------------------------------------------ Onglet Lieux */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: calc(env(safe-area-inset-top) + 16px) var(--gutter) calc(var(--bottom-nav-height) + 36px);
+}
+
+.head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.title {
+  font-size: 32px;
+  letter-spacing: -0.02em;
+}
+
+.count {
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+/* Bouton « Planter un fanion » : la grande action de l'onglet. */
+.plantCta {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 76px;
+  padding: 12px 18px;
+  border: 0;
+  border-radius: var(--r-card);
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: var(--shadow);
+  text-align: left;
+  text-decoration: none;
+  transition: transform 120ms ease;
+}
+
+.plantCta:active {
+  transform: scale(0.98);
+}
+
+.plantCtaIcon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--on-accent);
+}
+
+.plantCtaText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.plantCtaTitle {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.plantCtaSub {
+  font-size: 14px;
+  font-weight: 600;
+  opacity: 0.8;
+}
+
+/* Bascule Carnet / Carte. */
+.segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-button);
+  background: var(--surface);
+}
+
+.segment {
+  min-height: 40px;
+  border: 0;
+  border-radius: var(--r-button);
+  background: transparent;
+  color: var(--muted);
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.segment[aria-selected='true'] {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sorts {
+  display: flex;
+  gap: 8px;
+  margin: 0 calc(-1 * var(--gutter));
+  padding: 0 var(--gutter);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.sort {
+  flex: none;
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-button);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sort[aria-checked='true'] {
+  border-color: var(--text);
+  color: var(--text);
+}
+
+.sectionTitle {
+  margin-top: 8px;
+  font-size: 20px;
+}
+
+/* Accès aux badges. */
+.badgesLink {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px 10px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.badgesMedal {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #f2c94c;
+  color: var(--on-accent);
+  font-size: 22px;
+  box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px #f2c94c;
+}
+
+.badgesText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.badgesText strong {
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 17px;
+}
+
+/* Ruban « Nouveau ! » et petite danse du tampon, pour un lieu qu'un ami vient de partager. */
+.ribbon {
+  position: absolute;
+  top: -10px;
+  right: -8px;
+  z-index: 2;
+  padding: 4px 10px;
+  border-radius: var(--r-button);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 12px;
+  font-weight: 800;
+  box-shadow: var(--shadow);
+  transform: rotate(6deg);
+}
+
+.isNew {
+  animation: kf-wiggle 900ms ease-in-out 300ms 2;
+}
+
+@keyframes kf-wiggle {
+  0%,
+  100% {
+    transform: rotate(var(--tilt, 0deg));
+  }
+  25% {
+    transform: rotate(calc(var(--tilt, 0deg) - 4deg)) scale(1.03);
+  }
+  75% {
+    transform: rotate(calc(var(--tilt, 0deg) + 4deg)) scale(1.03);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .isNew {
+    animation: none;
+  }
+}
+
+/* ------------------------------------------------------------------ Carnet : tampons de passeport */
+.stamps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stamp {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+  padding: 10px 10px 12px;
+  border: 2px dashed color-mix(in srgb, var(--c) 70%, transparent);
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+  transform: rotate(var(--tilt, 0deg));
+  transition: transform 160ms ease;
+}
+
+.stamps > li:nth-child(3n + 1) .stamp {
+  --tilt: -1.2deg;
+}
+
+.stamps > li:nth-child(3n + 2) .stamp {
+  --tilt: 0.8deg;
+}
+
+.stamps > li:nth-child(3n) .stamp {
+  --tilt: -0.4deg;
+}
+
+.stamp:active {
+  transform: rotate(0) scale(0.98);
+}
+
+.stampArt {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--c);
+  color: var(--on-accent);
+}
+
+.stampArt img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Cachet rond « visité » dans le coin, comme sur un passeport. */
+.seal {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: grid;
+  place-items: center;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 8px;
+  border: 2px solid var(--on-accent);
+  border-radius: var(--r-button);
+  background: rgba(247, 242, 234, 0.85);
+  color: var(--on-accent);
+  font-size: 13px;
+  font-weight: 800;
+  transform: rotate(-8deg);
+}
+
+/* Lieu Habitué ou Chez moi : cachet doré. */
+.sealGold {
+  border-color: #121110;
+  background: #f2c94c;
+}
+
+.stampName {
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stampMeta {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.stampDistance {
+  color: var(--accent);
+}
+
+.stampOwner {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.emptyState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 28px 16px;
+  border: 2px dashed var(--border);
+  border-radius: var(--r-card);
+  color: var(--muted);
+  font-weight: 600;
+  text-align: center;
+}
+
+.emptyTitle {
+  color: var(--text);
+  font-size: 20px;
+}
+
+/* ------------------------------------------------------------------ Vue carte */
+.mapCard {
+  position: relative;
+  height: calc(100dvh - 330px - env(safe-area-inset-top));
+  min-height: 320px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  isolation: isolate;
+}
+
+.mapCard :global(.maplibregl-ctrl-bottom-left) {
+  bottom: 0;
+}
+
+.mapHint {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  z-index: 2;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: rgba(29, 27, 25, 0.9);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* Carte : aperçu du fanion touché (miniature, nom, distance). */
+.mapPreview {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  left: 12px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.mapPreviewArt {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--c);
+}
+
+.mapPreviewArt img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.mapPreviewText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.mapPreviewText strong {
+  overflow: hidden;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mapPreviewClose {
+  position: absolute;
+  top: -10px;
+  right: -6px;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.heroOriginal {
+  position: absolute;
+  right: var(--gutter);
+  bottom: 34px;
+  min-height: 38px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--r-button);
+  background: rgba(18, 17, 16, 0.75);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 800;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* ------------------------------------------------------------------ Planter / modifier */
+.formPanel {
+  max-height: 62dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.grabber {
+  align-self: center;
+  width: 40px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border);
+}
+
+.approx {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--accent);
+  border-radius: 14px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.approx strong {
+  color: var(--accent);
+}
+
+.locating {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* Envoi de la photo : barre de progression. */
+.progress {
+  width: 100%;
+  max-width: 320px;
+  height: 12px;
+  overflow: hidden;
+  border-radius: var(--r-button);
+  background: var(--surface-2);
+}
+
+.progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 200ms ease;
+}
+
+/* ------------------------------------------------------------------ Fiche d'un lieu */
+.detail {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  padding-bottom: calc(env(safe-area-inset-bottom) + 24px);
+}
+
+.hero {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: min(46dvh, 380px);
+  overflow: hidden;
+  background: var(--c);
+}
+
+.hero img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.heroFanion {
+  margin-top: 30px;
+  filter: drop-shadow(0 10px 16px rgba(0, 0, 0, 0.35));
+}
+
+.heroBack {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 12px);
+  left: var(--gutter);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: -22px;
+  padding: 22px var(--gutter) 0;
+  border-radius: var(--r-card) var(--r-card) 0 0;
+  background: var(--bg);
+  position: relative;
+}
+
+.detailName {
+  font-size: 30px;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-button);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.chipAccent {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.sharedBy {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.sharedBy strong {
+  color: var(--text);
+}
+
+/* Carnet : lieu partagé avec moi, avec ses actions dessous. */
+.sharedItem {
+  display: flex;
+  flex-direction: column;
+}
+
+.sharedItem .stamp {
+  flex: 1;
+  height: auto;
+}
+
+.sharedActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.sharedActions > * {
+  min-height: 38px;
+  padding: 0 8px;
+  font-size: 13px;
+}
+
+.savedTag {
+  color: var(--success);
+  cursor: default;
+}
+
+.note {
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--surface);
+  font-weight: 600;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.goBig {
+  min-height: 60px;
+  font-family: var(--font-display);
+  font-size: 20px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.confirmText {
+  margin-bottom: 16px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.confirmActions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* ------------------------------------------------------------------ Guidage */
+.guideFanion {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.arrivedNote {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stamp,
+  .plantCta {
+    transition: none;
+  }
+}
+
+/* ------------------------------------------------------------------ Tablette et plus */
+@media (min-width: 768px) {
+  .page {
+    max-width: 760px;
+    margin: 0 auto;
+    width: 100%;
+    padding-bottom: 32px;
+  }
+
+  .stamps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .detail {
+    max-width: 640px;
+    margin: 0 auto;
+    width: 100%;
+  }
+
+  .hero {
+    margin-top: 16px;
+    border-radius: var(--r-card);
+  }
+
+  .body {
+    margin-top: 0;
+    padding-top: 20px;
+  }
+
+  .mapCard {
+    height: calc(100dvh - 300px);
+  }
+}
+
+@media (min-width: 1200px) {
+  .page {
+    max-width: 1040px;
+  }
+
+  .stamps {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .formPanel {
+    max-height: none;
+  }
+
+  .grabber {
+    display: none;
+  }
+
+  .mapCard {
+    height: calc(100dvh - 260px);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .stamp:hover {
+    transform: rotate(0) translateY(-2px);
+  }
+}

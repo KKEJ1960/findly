@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { distanceMeters, isInIleDeFrance, type LatLng } from '../lib/geo'
-import { fetchRoute, RouteError, type RouteErrorCode, type RouteResult, type TravelMode } from '../lib/route'
+import { fetchRoute, RouteError, routeAccessKey, type RouteAccess, type RouteErrorCode, type RouteResult, type TravelMode } from '../lib/route'
 
 /** Recalcul seulement si l'un des deux a bougé de plus de 100 m… */
 const MOVE_THRESHOLD_M = 100
@@ -18,11 +18,23 @@ export type RouteState = {
 }
 
 /**
- * Itinéraire de moi vers l'ami (position telle qu'il la partage), pour le mode choisi.
+ * Itinéraire de moi vers l'ami (position telle qu'il la partage) ou vers un lieu, pour le mode choisi.
  * L'avion n'est pas calculé ici (estimation locale). Un résultat par mode est gardé :
  * revenir sur un mode déjà calculé n'appelle pas le serveur.
  */
-export function useRoute(sessionId: string | undefined, from: LatLng | null, to: LatLng | null, mode: TravelMode, enabled: boolean): RouteState {
+export function useRoute(
+  access: RouteAccess | undefined,
+  from: LatLng | null,
+  to: LatLng | null,
+  mode: TravelMode,
+  enabled: boolean,
+  /** Guidage : pas de recalcul automatique ; un nouveau `reroute` force un calcul (20 s d'écart au moins). */
+  options: { auto?: boolean; reroute?: number } = {},
+): RouteState {
+  const accessKey = routeAccessKey(access)
+  const auto = options.auto ?? true
+  const reroute = options.reroute ?? 0
+  const lastReroute = useRef(0)
   const [state, setState] = useState<RouteState>({ result: null, loading: false, error: null, outsideIdf: false })
   const byMode = useRef(new Map<TravelMode, Computed>())
   const failedAt = useRef(new Map<TravelMode, { at: number; code: RouteErrorCode }>())
@@ -39,7 +51,7 @@ export function useRoute(sessionId: string | undefined, from: LatLng | null, to:
   }, [enabled])
 
   useEffect(() => {
-    if (!enabled || !sessionId || !from || !to || mode === 'plane') return
+    if (!enabled || !access || !from || !to || mode === 'plane') return
     const outsideIdf = mode === 'transit' && !(isInIleDeFrance(from) && isInIleDeFrance(to))
     if (outsideIdf) {
       setState({ result: null, loading: false, error: null, outsideIdf: true })
@@ -49,8 +61,13 @@ export function useRoute(sessionId: string | undefined, from: LatLng | null, to:
     const previous = byMode.current.get(mode)
     if (previous) {
       setState({ result: previous.result, loading: false, error: null, outsideIdf: false })
-      const moved = Math.max(distanceMeters(previous.from, from), distanceMeters(previous.to, to))
-      if (moved < MOVE_THRESHOLD_M || Date.now() - previous.at < MIN_INTERVAL_MS) return
+      const forced = reroute !== lastReroute.current && Date.now() - previous.at >= 20_000
+      if (forced) lastReroute.current = reroute
+      else {
+        if (!auto) return
+        const moved = Math.max(distanceMeters(previous.from, from), distanceMeters(previous.to, to))
+        if (moved < MOVE_THRESHOLD_M || Date.now() - previous.at < MIN_INTERVAL_MS) return
+      }
     } else {
       // Échec récent pour ce mode : pas de nouvel essai avant une minute.
       const failure = failedAt.current.get(mode)
@@ -64,7 +81,7 @@ export function useRoute(sessionId: string | undefined, from: LatLng | null, to:
     if (inFlight.current.has(mode)) return // un seul calcul à la fois par mode
     inFlight.current.add(mode)
     // Le résultat n'est affiché que si ce mode est toujours celui choisi.
-    fetchRoute(sessionId, from, to, mode)
+    fetchRoute(access, from, to, mode)
       .then((result) => {
         byMode.current.set(mode, { from, to, at: Date.now(), result })
         if (modeRef.current === mode) setState({ result, loading: false, error: null, outsideIdf: false })
@@ -80,7 +97,7 @@ export function useRoute(sessionId: string | undefined, from: LatLng | null, to:
     // from / to changent à chaque position : on ne relance que sur le mode ou le tick,
     // la règle des 100 m / 60 s décide ensuite s'il faut vraiment appeler le serveur.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessionId, mode, enabled, tick, from === null, to === null])
+  }, [accessKey, mode, enabled, tick, reroute, from === null, to === null])
 
   // Juste après un changement de mode, l'état contient encore le résultat de l'ancien :
   // on ne montre jamais un résultat calculé pour un autre mode.

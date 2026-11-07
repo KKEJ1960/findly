@@ -18,7 +18,7 @@
 // SUPABASE_URL et SUPABASE_SERVICE_ROLE_KEY sont fournis automatiquement.
 //
 // Le payload envoyé au service worker est un JSON :
-//   { title, body, tag, url, requireInteraction, actions?, data: { type, sessionId?, friendshipId? } }
+//   { title, body, tag, url, requireInteraction, actions?, data: { type, sessionId?, friendshipId?, placeId? } }
 // =============================================================================
 
 import webpush from "npm:web-push@3.6.7";
@@ -148,7 +148,7 @@ Deno.serve(async (req) => {
   } catch {
     return new Response("Bad Request", { status: 400 });
   }
-  if (payload.table !== "search_sessions" && payload.table !== "friendships" && payload.table !== "test") {
+  if (!["search_sessions", "friendships", "place_shares", "test"].includes(payload.table)) {
     return Response.json({ messages: 0, delivered: 0 });
   }
 

@@ -17,17 +17,30 @@ export const MODE_LABEL: Record<TravelMode, string> = {
 
 export type TransitLine = { label: string; mode: string; color: string | null; textColor: string | null }
 
+/** Étape du guidage pas à pas : la manœuvre a lieu au point geometry[0][wayPoints[0]]. */
+export type RouteStep = {
+  type: number
+  instruction: string
+  name: string
+  distance: number
+  duration: number
+  wayPoints: [number, number]
+  exit?: number
+}
+
 export type RouteResult = {
   mode: RoutedMode
   distance: number
   duration: number
   geometry: [number, number][][]
   transit?: { transfers: number; lines: TransitLine[] }
+  steps?: RouteStep[]
 }
 
 export type RouteErrorCode =
   | 'rate_limited'
   | 'search_not_active'
+  | 'place_not_found'
   | 'route_unavailable'
   | 'transit_outside_idf'
   | 'provider_quota'
@@ -47,6 +60,7 @@ export class RouteError extends Error {
 export const ROUTE_ERROR_TEXT: Record<RouteErrorCode, string> = {
   rate_limited: 'Trop de calculs d’itinéraire cette heure-ci. Réessaie un peu plus tard.',
   search_not_active: 'La recherche est terminée.',
+  place_not_found: 'Ce lieu n’est plus accessible.',
   route_unavailable: 'Pas d’itinéraire trouvé pour ce mode (trop loin ou inaccessible).',
   transit_outside_idf: 'Les transports sont calculés par ton appli GPS.',
   provider_quota: 'Le service d’itinéraires est saturé. Réessaie dans un moment.',
@@ -70,8 +84,19 @@ async function invoke<T>(body: Record<string, unknown>): Promise<T> {
   throw new RouteError((KNOWN.has(code) ? code : 'unknown') as RouteErrorCode)
 }
 
-export function fetchRoute(sessionId: string, from: LatLng, to: LatLng, mode: RoutedMode): Promise<RouteResult> {
-  return invoke<RouteResult>({ action: 'route', sessionId, from, to, mode })
+/** Itinéraire autorisé pour une recherche active, ou vers un lieu (le mien ou partagé avec moi). */
+export type RouteAccess = { sessionId: string } | { placeId: string }
+
+export const routeAccessKey = (access: RouteAccess | undefined) =>
+  !access ? '' : 'sessionId' in access ? `s:${access.sessionId}` : `p:${access.placeId}`
+
+export function fetchRoute(access: RouteAccess, from: LatLng, to: LatLng, mode: RoutedMode): Promise<RouteResult> {
+  return invoke<RouteResult>({ action: 'route', ...access, from, to, mode })
+}
+
+/** Nom proposé pour un nouveau fanion (lieu, rue ou quartier le plus proche). */
+export function fetchPlaceName(point: LatLng): Promise<{ name: string | null; city: string | null }> {
+  return invoke({ action: 'reverse', detail: 'place', point })
 }
 
 export function fetchCity(sessionId: string, point: LatLng): Promise<{ city: string | null; country: string | null }> {

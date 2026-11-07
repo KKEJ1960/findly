@@ -66,6 +66,8 @@ export type ApiErrorCode =
   | 'invalid_display_name'
   | 'invalid_username'
   | 'username_taken'
+  | 'places_limit'
+  | 'place_not_found'
 
 const API_ERROR_CODES: ReadonlySet<string> = new Set<ApiErrorCode>([
   'not_authenticated',
@@ -92,6 +94,8 @@ const API_ERROR_CODES: ReadonlySet<string> = new Set<ApiErrorCode>([
   'invalid_display_name',
   'invalid_username',
   'username_taken',
+  'places_limit',
+  'place_not_found',
 ])
 
 export class ApiError extends Error {
@@ -110,7 +114,7 @@ export class ApiError extends Error {
   }
 }
 
-function unwrap<T>({ data, error }: { data: T | null; error: PostgrestError | null }): T {
+export function unwrap<T>({ data, error }: { data: T | null; error: PostgrestError | null }): T {
   if (error) throw new ApiError(error)
   return data as T
 }

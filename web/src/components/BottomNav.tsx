@@ -1,7 +1,7 @@
 import { NavLink } from 'react-router'
 import { useFriendRequestCount } from '../hooks/useFriendRequestCount'
 import styles from './BottomNav.module.css'
-import { FriendsIcon, HomeIcon, PlusIcon, ProfileIcon } from './icons'
+import { FlagIcon, FriendsIcon, HomeIcon, PlusIcon, ProfileIcon } from './icons'
 
 const tabClass = ({ isActive }: { isActive: boolean }) => `${styles.tab} ${isActive ? styles.active : ''}`
 
@@ -28,6 +28,10 @@ export function BottomNav() {
       </NavLink>
       <NavLink to="/ajouter" className={styles.add} aria-label="Ajouter un pote">
         <PlusIcon size={28} />
+      </NavLink>
+      <NavLink to="/lieux" className={tabClass}>
+        <FlagIcon />
+        <span>Lieux</span>
       </NavLink>
       <NavLink to="/profil" className={tabClass}>
         <ProfileIcon />

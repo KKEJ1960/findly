@@ -4,9 +4,13 @@ import { Avatar } from '../components/Avatar'
 import { ChevronLeftIcon } from '../components/icons'
 import { DebugPanel } from '../components/DebugPanel'
 import { LastMeter } from '../components/LastMeter'
+import { NavigationHud } from '../components/NavigationHud'
 import { QrCode } from '../components/QrCode'
 import { SignalOverlay } from '../components/SignalOverlay'
+import { useCompass } from '../hooks/useCompass'
 import { DESKTOP_QUERY, useMediaQuery } from '../hooks/useMediaQuery'
+import { useNavigation } from '../hooks/useNavigation'
+import { useWakeLock } from '../hooks/useWakeLock'
 import { useMySettings } from '../hooks/useMySettings'
 import { AccuracyWarning, GpsGate } from '../components/GpsStatus'
 import { PageSkeleton } from '../components/PageSkeleton'
@@ -38,6 +42,9 @@ import {
   ROUTE_ERROR_TEXT,
   type TravelMode,
 } from '../lib/route'
+import { buildTrack, maneuverText, nextManeuver, snapToTrack } from '../lib/navigation'
+import { unlockAudio } from '../lib/sound'
+import { speak, stopSpeaking, voiceSupported } from '../lib/voice'
 import { useSession } from '../session/useSession'
 import styles from './search.module.css'
 import ui from './ui.module.css'
@@ -258,7 +265,8 @@ function Live({ details, now }: { details: SearchDetails; now: number }) {
   const effectiveMode: TravelMode = mode ?? (distance !== null ? defaultMode(distance, bothInIdf) : 'walk')
   const modes: TravelMode[] = ['walk', 'bike', 'car', 'transit', ...(distance !== null && distance >= PLANE_DISTANCE_M ? (['plane'] as const) : [])]
 
-  const route = useRoute(id, sharing.me, peerPos, effectiveMode, !!peerPos && !sharing.stopped)
+  const [reroute, setReroute] = useState(0)
+  const route = useRoute({ sessionId: id }, sharing.me, peerPos, effectiveMode, !!peerPos && !sharing.stopped, { reroute })
   const plane = effectiveMode === 'plane' && sharing.me && peerPos && distance !== null
 
   // Longue distance : nom de la ville de l'ami (géocodage inverse côté serveur, une fois).
@@ -278,6 +286,42 @@ function Live({ details, now }: { details: SearchDetails; now: number }) {
   const isDesktop = useMediaQuery(DESKTOP_QUERY)
   const { settings } = useMySettings(session.user?.id ?? null)
   const navigate = useNavigate()
+
+  // ---------------------------------------------------------------- Guidage pas à pas
+  const [navigating, setNavigating] = useState(false)
+  const [voiceOn, setVoiceOn] = useState(true)
+  const compass = useCompass()
+  const navMode = effectiveMode === 'plane' || effectiveMode === 'transit' ? 'walk' : effectiveMode
+  const myFix = sharing.me ? { ...sharing.me, heading: sharing.me.heading ?? null, speed: sharing.me.speed ?? null } : null
+  const destination = `près de ${name}`
+  const nav = useNavigation({
+    active: navigating,
+    route: route.result,
+    fix: myFix,
+    mode: navMode,
+    destination,
+    voice: navigating && voiceOn && (settings?.sound_enabled ?? true),
+    compassHeading: compass.heading,
+    onReroute: () => setReroute((r) => r + 1),
+  })
+  const screenOn = useWakeLock(navigating)
+  const canNavigate =
+    !!route.result?.steps?.length && effectiveMode !== 'transit' && effectiveMode !== 'plane' && !sharing.longDistance && !!peerPos
+  const startNav = () => {
+    unlockAudio() // pendant le toucher : son, voix et boussole débloqués (iPhone)
+    if (compass.status === 'needs-permission') void compass.enable()
+    if (route.result && sharing.me && (settings?.sound_enabled ?? true)) {
+      const track = buildTrack(route.result.geometry[0] ?? [])
+      const snap = snapToTrack(track, sharing.me)
+      const first = snap && route.result.steps ? nextManeuver(route.result.steps, track, snap) : null
+      speak(`C’est parti, direction ${name} !${first ? ` ${maneuverText(first.step, destination)}.` : ''}`)
+    }
+    setNavigating(true)
+  }
+  const quitNav = () => {
+    stopSpeaking()
+    setNavigating(false)
+  }
 
   // ---------------------------------------------------------------- Dernier mètre
   const closeEnough = peerFresh && sharing.peer?.precision === 'precis' && !sharing.longDistance && distance !== null
@@ -396,11 +440,29 @@ function Live({ details, now }: { details: SearchDetails; now: number }) {
           dashed={!!plane}
           bottomInset={isDesktop ? 0 : panelHeight}
           rightInset={isDesktop ? 380 : 0}
+          nav={navigating && nav.position ? { position: nav.position, heading: nav.heading, zoom: nav.zoom, top: 200, bottom: 130 } : null}
           fitKey={`${!!sharing.me}|${!!peerPos}|${sharing.peer?.precision}|${effectiveMode}|${line ? line.length : 0}|${route.result?.duration ?? ''}`}
         />
       </Suspense>
 
-      <header className={styles.topBar}>
+      {navigating && (
+        <NavigationHud
+          upcoming={nav.upcoming}
+          remaining={nav.remaining}
+          offRoute={nav.offRoute}
+          destination={destination}
+          voice={voiceOn}
+          voiceAvailable={voiceSupported()}
+          onToggleVoice={() => {
+            if (voiceOn) stopSpeaking()
+            setVoiceOn((v) => !v)
+          }}
+          onQuit={quitNav}
+          screenLocked={screenOn}
+        />
+      )}
+
+      <header className={styles.topBar} hidden={navigating}>
         <Link to="/" className={styles.roundButton} aria-label="Retour à l’accueil">
           <ChevronLeftIcon />
         </Link>
@@ -416,7 +478,7 @@ function Live({ details, now }: { details: SearchDetails; now: number }) {
         </span>
       </header>
 
-      <section ref={panelRef} className={styles.panel} aria-label="Recherche en cours">
+      <section ref={panelRef} className={styles.panel} aria-label="Recherche en cours" hidden={navigating}>
         <div className={`${styles.desktopOnly} ${styles.panelPeer}`}>
           <Avatar
             name={details.peer.display_name}
@@ -505,6 +567,15 @@ function Live({ details, now }: { details: SearchDetails; now: number }) {
             <a className={`${ui.primary} ${styles.grow}`} href={links.google} target="_blank" rel="noopener">
               Ouvrir Google Maps
             </a>
+          ) : canNavigate ? (
+            <>
+              <button type="button" className={`${ui.primary} ${styles.grow}`} onClick={startNav}>
+                Démarrer
+              </button>
+              <button type="button" className={ui.secondary} disabled={!links} onClick={() => setGoOpen(true)}>
+                Autre appli
+              </button>
+            </>
           ) : (
             <button type="button" className={`${ui.primary} ${styles.grow}`} disabled={!links} onClick={() => setGoOpen(true)}>
               Y aller avec…

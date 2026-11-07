@@ -214,3 +214,32 @@ export function PhoneIcon(props: IconProps) {
     </Svg>
   )
 }
+
+/** Fanion (onglet Lieux). */
+export function FlagIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M6 21V4" />
+      <path d="M6 4h11l-2.5 4 2.5 4H6" />
+    </Svg>
+  )
+}
+
+export function CameraIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M4 8h3l2-3h6l2 3h3v11H4V8Z" />
+      <circle cx="12" cy="13" r="3.5" />
+    </Svg>
+  )
+}
+
+export function ImageIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <circle cx="9" cy="10" r="2" />
+      <path d="m21 16-5-5-9 9" />
+    </Svg>
+  )
+}

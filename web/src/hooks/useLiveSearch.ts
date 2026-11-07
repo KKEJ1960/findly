@@ -11,7 +11,8 @@ import { joinSessionChannel, type SessionChannel, type SharedPosition, type Sign
 export type GpsState = 'idle' | 'locating' | 'ok' | 'denied' | 'unavailable' | 'off'
 export type PermissionState = 'granted' | 'prompt' | 'denied' | 'unknown'
 
-export type MyFix = LatLng & { accuracy: number; at: number }
+/** heading / speed : sens et vitesse de déplacement donnés par le GPS (guidage). */
+export type MyFix = LatLng & { accuracy: number; at: number; heading?: number | null; speed?: number | null }
 export type PeerPosition = SharedPosition & { receivedAt: number }
 
 export type LiveSearch = {
@@ -178,7 +179,14 @@ export function useLiveSearch(
     // ---------------------------------------------------------------- GPS
     const onFix = ({ coords }: GeolocationPosition) => {
       if (disposed || channelRef.current?.stopped) return
-      meRef.current = { lat: coords.latitude, lng: coords.longitude, accuracy: coords.accuracy, at: Date.now() }
+      meRef.current = {
+        lat: coords.latitude,
+        lng: coords.longitude,
+        accuracy: coords.accuracy,
+        at: Date.now(),
+        heading: coords.heading !== null && Number.isFinite(coords.heading) && (coords.speed ?? 0) > 0.7 ? coords.heading : null,
+        speed: coords.speed !== null && Number.isFinite(coords.speed) ? coords.speed : null,
+      }
       patch({ me: meRef.current, gps: 'ok', gpsError: null, permission: 'granted' })
       const force = forceNextRef.current
       forceNextRef.current = false

@@ -139,3 +139,8 @@ img {
     outline-offset: 3px;
   }
 }
+
+/* L'attribut hidden l'emporte toujours sur un display posé par un module CSS. */
+[hidden] {
+  display: none !important;
+}

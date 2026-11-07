@@ -29,7 +29,16 @@ export interface Friendship {
   status: "pending" | "accepted";
 }
 
+/** Partage d'un lieu (envoyé par private.enqueue_place_share_push : aucune coordonnée). */
+export interface PlaceShare {
+  place_id: string;
+  shared_with: string;
+  owner_id: string;
+  place_name: string;
+}
+
 export type WebhookPayload =
+  | { type: "INSERT"; table: "place_shares"; record: PlaceShare; old_record: null }
   | { type: "INSERT" | "UPDATE"; table: "search_sessions"; record: SearchSession; old_record: SearchSession | null }
   | { type: "INSERT" | "UPDATE"; table: "friendships"; record: Friendship; old_record: Friendship | null }
   | { type: "TEST"; table: "test"; record: { user_id: string }; old_record: null };
@@ -61,6 +70,7 @@ export function firstName(displayName: string | undefined, fallback: string): st
 /** Les ids dont on a besoin du prénom pour construire les messages. */
 export function peopleInvolved(payload: WebhookPayload): string[] {
   if (payload.table === "test") return [payload.record.user_id];
+  if (payload.table === "place_shares") return [payload.record.owner_id, payload.record.shared_with];
   return payload.table === "search_sessions"
     ? [payload.record.requester_id, payload.record.target_id]
     : [payload.record.requester_id, payload.record.addressee_id];
@@ -315,6 +325,21 @@ export function buildMessages(payload: WebhookPayload, names: Map<string, string
       ttl: 10 * 60,
       urgency: "high",
       data: { type: "test" },
+    }];
+  }
+  if (payload.table === "place_shares") {
+    const share = payload.record;
+    // Réglage « Demandes d'ami » : tout ce qui vient d'un pote, hors recherches.
+    return [{
+      recipientId: share.shared_with,
+      setting: "notify_friend_requests",
+      title: "Nouveau lieu partagé",
+      body: `${firstName(names.get(share.owner_id), "Un pote")} t'a partagé un lieu : ${share.place_name}`,
+      tag: `place-${share.place_id}`,
+      url: `/lieux/${share.place_id}`,
+      ttl: 24 * 60 * 60,
+      urgency: "normal",
+      data: { type: "place_share", placeId: share.place_id },
     }];
   }
   return payload.table === "search_sessions"

@@ -1,0 +1,105 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.labelRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.counter {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.fieldset legend {
+  margin-bottom: 10px;
+  padding: 0;
+}
+
+/* Grille d'icônes : 5 colonnes, de vraies cibles tactiles. */
+.icons {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.iconChoice {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  min-height: var(--tap);
+  border: 2px solid transparent;
+  border-radius: 16px;
+  background: var(--surface-2);
+  color: var(--text);
+  cursor: pointer;
+  transition: transform 120ms ease, background-color 120ms ease;
+}
+
+.iconChoice[aria-pressed='true'] {
+  border-color: var(--text);
+  color: var(--on-accent);
+  transform: scale(1.06);
+  animation: kf-boing 360ms cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+@keyframes kf-boing {
+  0% {
+    transform: scale(0.85);
+  }
+  100% {
+    transform: scale(1.06);
+  }
+}
+
+.colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.colorChoice {
+  width: var(--tap);
+  height: var(--tap);
+  border: 3px solid var(--surface);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--border);
+  cursor: pointer;
+  transition: transform 120ms ease;
+}
+
+.colorChoice[aria-pressed='true'] {
+  box-shadow: 0 0 0 3px var(--text);
+  transform: scale(1.08);
+}
+
+.note {
+  min-height: 92px;
+  padding: 14px 16px;
+  line-height: 1.4;
+  resize: vertical;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iconChoice,
+  .colorChoice {
+    transition: none;
+    animation: none;
+  }
+}

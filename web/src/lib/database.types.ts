@@ -116,6 +116,31 @@ export type SendFriendRequestResult =
 // Les écritures passent par les fonctions RPC, sauf : profil (display_name, avatar_config,
 // bio) et réglages (user_settings), modifiables par leur propriétaire. onboarded ne passe
 // à true que par complete_onboarding() (email confirmé + prénom + pseudo + avatar).
+/** Icônes autorisées pour un lieu (liste blanche en base). */
+export type PlaceIconName = 'home' | 'food' | 'coffee' | 'park' | 'shop' | 'heart' | 'star' | 'flag' | 'work' | 'sport'
+
+export type PlaceRow = {
+  id: string
+  user_id: string
+  name: string
+  note: string
+  icon: PlaceIconName
+  color: string
+  lat: number
+  lng: number
+  accuracy_m: number | null
+  /** Cloudinary : findly/{user_id}/{id}/photo, ou null. */
+  photo_public_id: string | null
+  visits_count: number
+  created_at: string
+  last_visited_at: string | null
+}
+
+export type PlaceInsert = Pick<PlaceRow, 'name' | 'icon' | 'color' | 'lat' | 'lng'> & { note?: string; accuracy_m?: number | null }
+export type PlaceUpdate = Partial<Pick<PlaceRow, 'name' | 'note' | 'icon' | 'color' | 'lat' | 'lng' | 'accuracy_m' | 'photo_public_id'>>
+
+export type PlaceShareRow = { place_id: string; shared_with: string; created_at: string }
+
 export type Database = {
   public: {
     Tables: {
@@ -152,6 +177,18 @@ export type Database = {
       friend_settings: {
         Row: { user_id: string; friend_id: string; allow_auto_search: boolean; updated_at: string }
         Insert: never
+        Update: never
+        Relationships: []
+      }
+      places: {
+        Row: PlaceRow
+        Insert: PlaceInsert
+        Update: PlaceUpdate
+        Relationships: []
+      }
+      place_shares: {
+        Row: PlaceShareRow
+        Insert: { place_id: string; shared_with: string }
         Update: never
         Relationships: []
       }
@@ -247,6 +284,16 @@ export type Database = {
       /** Réservée à l'Edge Function « route » (participant d’une session active, 60 calculs / h). */
       route_access: {
         Args: { p_session_id: string; p_consume?: boolean }
+        Returns: boolean
+      }
+      /** +1 visite, au plus une fois par heure et par lieu (propriétaire). */
+      record_visit: {
+        Args: { p_place_id: string }
+        Returns: { counted: boolean; visits_count: number; last_visited_at: string }[]
+      }
+      /** Réservée à l'Edge Function « route » : itinéraire vers un lieu (ou nommer un nouveau fanion). */
+      place_route_access: {
+        Args: { p_place_id: string | null; p_consume?: boolean }
         Returns: boolean
       }
       register_push_subscription: {

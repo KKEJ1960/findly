@@ -3,12 +3,14 @@
 // =============================================================================
 // Appelée par l'app (supabase.functions.invoke('route')) avec le jeton de l'utilisateur.
 //
-//   { action: 'route', sessionId, from: {lat,lng}, to: {lat,lng}, mode: 'walk'|'bike'|'car'|'transit' }
-//   { action: 'reverse', sessionId, point: {lat,lng} }
+//   { action: 'route', sessionId | placeId, from: {lat,lng}, to: {lat,lng}, mode: 'walk'|'bike'|'car'|'transit' }
+//   { action: 'reverse', sessionId, point: {lat,lng} }                 → ville (longue distance)
+//   { action: 'reverse', detail: 'place', point: {lat,lng} }           → nom proposé pour un fanion
 //
 // Sécurité :
 //   - l'appelant doit être un compte complet ET participant d'une session ACTIVE
-//     (public.route_access, appelée avec SON jeton : la RLS et les règles SQL s'appliquent) ;
+//     (public.route_access), OU propriétaire / destinataire du lieu (public.place_route_access),
+//     appelées avec SON jeton : la RLS et les règles SQL s'appliquent ;
 //   - 60 calculs réels par heure et par utilisateur (les réponses en cache ne comptent pas) ;
 //   - cache mémoire de 60 s ;
 //   - AUCUNE coordonnée dans les journaux (seulement des codes d'erreur et des statuts HTTP) ;
@@ -27,6 +29,8 @@ import {
   parsePrimJourneys,
   parseRequest,
   parseReverse,
+  parseReversePlace,
+  type RouteAccess,
   type RouteRequest,
 } from "./logic.ts";
 
@@ -96,14 +100,15 @@ async function fetchJson(url: string, init: RequestInit, provider: string): Prom
 
 async function compute(req: RouteRequest): Promise<unknown> {
   if (req.action === "reverse") {
+    const place = req.detail === "place";
     const params = new URLSearchParams({
       "point.lat": String(req.point.lat),
       "point.lon": String(req.point.lng),
       size: "1",
-      layers: "locality,localadmin,county,region,country",
+      layers: place ? "venue,address,street,neighbourhood,locality" : "locality,localadmin,county,region,country",
     });
     const json = await fetchJson(`${ORS_BASE}/geocode/reverse?${params}`, { headers: { Authorization: ORS_API_KEY } }, "ors-reverse");
-    return parseReverse(json);
+    return place ? parseReversePlace(json) : parseReverse(json);
   }
 
   if (req.mode === "transit") {
@@ -122,7 +127,13 @@ async function compute(req: RouteRequest): Promise<unknown> {
       method: "POST",
       headers: { Authorization: ORS_API_KEY, "Content-Type": "application/json", Accept: "application/geo+json" },
       // radiuses -1 : accroche à la route la plus proche, même loin (positions arrondies « Quartier »).
-      body: JSON.stringify({ coordinates: [[req.from.lng, req.from.lat], [req.to.lng, req.to.lat]], radiuses: [-1, -1] }),
+      // Instructions de guidage en français (étapes, numéros de sortie des ronds-points).
+      body: JSON.stringify({
+        coordinates: [[req.from.lng, req.from.lat], [req.to.lng, req.to.lat]],
+        radiuses: [-1, -1],
+        instructions: true,
+        language: "fr",
+      }),
     },
     "ors-directions",
   );
@@ -132,15 +143,18 @@ async function compute(req: RouteRequest): Promise<unknown> {
 }
 
 // ------------------------------------------------------------------ Accès (avec le jeton de l'appelant)
-async function checkAccess(authorization: string, sessionId: string, consume: boolean) {
+async function checkAccess(authorization: string, access: RouteAccess, consume: boolean) {
   const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     global: { headers: { Authorization: authorization } },
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  const { error } = await supabase.rpc("route_access", { p_session_id: sessionId, p_consume: consume });
+  const { error } = "sessionId" in access
+    ? await supabase.rpc("route_access", { p_session_id: access.sessionId, p_consume: consume })
+    : await supabase.rpc("place_route_access", { p_place_id: access.placeId, p_consume: consume });
   if (!error) return;
   if (error.message === "rate_limited") throw new Failure(429, "rate_limited");
   if (error.message === "search_not_active") throw new Failure(403, "search_not_active");
+  if (error.message === "place_not_found") throw new Failure(403, "place_not_found");
   if (error.message === "not_authenticated" || error.message === "account_required") throw new Failure(401, error.message);
   console.error(`[route] route_access : ${error.code ?? "erreur"}`);
   throw new Failure(403, "forbidden");
@@ -162,12 +176,12 @@ Deno.serve(async (request) => {
   if (!req) return reply(400, { error: "invalid_request" });
 
   try {
-    await checkAccess(authorization, req.sessionId, false);
+    await checkAccess(authorization, req.access, false);
     const key = cacheKey(req);
     const hit = cached(key);
     if (hit !== undefined) return reply(200, { ...(hit as object), cached: true });
 
-    await checkAccess(authorization, req.sessionId, true); // compte dans la limite de 60 / h
+    await checkAccess(authorization, req.access, true); // compte dans la limite de 60 / h
     const value = await compute(req);
     remember(key, value);
     return reply(200, value);
