@@ -35,3 +35,45 @@
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
+
+/* Accès aux trophées. */
+.trophies {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px 10px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.trophiesMedal {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #f2c94c;
+  color: var(--on-accent);
+  font-size: 22px;
+  box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px #f2c94c;
+}
+
+.trophiesText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.trophiesText strong {
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 17px;
+}

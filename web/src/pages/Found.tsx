@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { Avatar } from '../components/Avatar'
+import { BadgeWatcher } from '../components/Badges'
 import { PinIcon } from '../components/icons'
 import { PageSkeleton } from '../components/PageSkeleton'
 import { useSearchDetails } from '../hooks/useSearchDetails'
@@ -103,6 +104,8 @@ export default function Found() {
       <Link to="/" className={`${ui.primary} ${styles.button}`}>
         Retour à l’accueil
       </Link>
+      {/* Badges de retrouvailles (« Éclair », « Grande famille »…), fêtés juste après la célébration. */}
+      <BadgeWatcher userId={session.user?.id ?? null} delay={3200} />
     </main>
   )
 }

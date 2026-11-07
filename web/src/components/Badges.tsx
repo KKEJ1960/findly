@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { useBadges } from '../hooks/useBadges'
 import { useMySettings } from '../hooks/useMySettings'
@@ -53,8 +53,8 @@ function BadgeUnlocked({ badge, onClose, soundOn }: { badge: Badge; onClose: () 
           <button type="button" className={ui.primary} onClick={onClose}>
             Trop bien !
           </button>
-          <Link to="/lieux/badges" className={ui.secondary}>
-            Mes badges
+          <Link to="/trophees" className={ui.secondary}>
+            Mes trophées
           </Link>
         </div>
       </div>
@@ -63,13 +63,19 @@ function BadgeUnlocked({ badge, onClose, soundOn }: { badge: Badge; onClose: () 
 }
 
 /** Fête les badges gagnés depuis la dernière fois, un par un. */
-export function BadgeWatcher({ userId, refreshKey = 0 }: { userId: string | null; refreshKey?: number }) {
+export function BadgeWatcher({ userId, refreshKey = 0, delay = 0 }: { userId: string | null; refreshKey?: number; delay?: number }) {
   const { fresh, refresh, acknowledge } = useBadges(userId)
   const { settings } = useMySettings(userId)
   useEffect(() => {
     if (refreshKey) void refresh()
   }, [refreshKey, refresh])
+  const [waited, setWaited] = useState(delay === 0)
+  useEffect(() => {
+    if (delay === 0) return
+    const timer = setTimeout(() => setWaited(true), delay)
+    return () => clearTimeout(timer)
+  }, [delay])
   const current = fresh[0]
-  if (!current) return null
+  if (!current || !waited) return null
   return <BadgeUnlocked key={current.id} badge={current} soundOn={settings?.sound_enabled ?? true} onClose={() => acknowledge(current.id)} />
 }

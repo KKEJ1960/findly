@@ -100,6 +100,16 @@ export default function Profile() {
           </button>
         )}
 
+        <Link to="/trophees" className={styles.trophies}>
+          <span className={styles.trophiesMedal} aria-hidden="true">
+            ★
+          </span>
+          <span className={styles.trophiesText}>
+            <strong>Mes trophées</strong>
+            <span>Badges, records et statistiques</span>
+          </span>
+          <span aria-hidden="true">›</span>
+        </Link>
         <Link to="/profil/avatar" className={ui.secondary}>
           Modifier mon avatar
         </Link>

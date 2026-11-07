@@ -141,6 +141,19 @@ export type PlaceUpdate = Partial<Pick<PlaceRow, 'name' | 'note' | 'icon' | 'col
 
 export type PlaceShareRow = { place_id: string; shared_with: string; created_at: string }
 
+/** Compteurs personnels (aucune position) : retrouvailles et distance guidée. */
+export type UserStatsRow = {
+  user_id: string
+  found_total: number
+  found_fast: number
+  best_found_seconds: number | null
+  guided_meters: number
+  guided_trips: number
+  updated_at: string
+}
+
+export type PlaceVisitRow = { id: number; place_id: string; visited_at: string }
+
 export type Database = {
   public: {
     Tables: {
@@ -189,6 +202,18 @@ export type Database = {
       place_shares: {
         Row: PlaceShareRow
         Insert: { place_id: string; shared_with: string }
+        Update: never
+        Relationships: []
+      }
+      user_stats: {
+        Row: UserStatsRow
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+      place_visits: {
+        Row: PlaceVisitRow
+        Insert: never
         Update: never
         Relationships: []
       }
@@ -285,6 +310,11 @@ export type Database = {
       route_access: {
         Args: { p_session_id: string; p_consume?: boolean }
         Returns: boolean
+      }
+      /** Ajoute un trajet guidé (mètres, plafonné) aux statistiques. */
+      add_guided_trip: {
+        Args: { p_meters: number }
+        Returns: undefined
       }
       /** Lieu partagé → copie dans mon carnet (sans photo) et retrait du partage, une seule fois. */
       save_shared_place: {

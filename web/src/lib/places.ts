@@ -39,14 +39,56 @@ export const APPROXIMATE_ACCURACY_M = 25
 
 const COLUMNS = 'id, user_id, name, note, icon, color, lat, lng, accuracy_m, photo_public_id, visits_count, created_at, last_visited_at'
 
+// ------------------------------------------------------------------ Copie locale (hors connexion)
+const cacheKey = (userId: string) => `findly:places:${userId}`
+
+/** Garde mes lieux sur l'appareil : carnet, fiches et guidage restent utilisables sans réseau. */
+export function rememberPlaces(userId: string, places: Place[]) {
+  try {
+    localStorage.setItem(cacheKey(userId), JSON.stringify(places))
+  } catch {
+    // stockage plein ou indisponible
+  }
+}
+
+export function cachedPlaces(userId: string): Place[] | null {
+  try {
+    return JSON.parse(localStorage.getItem(cacheKey(userId)) ?? 'null') as Place[] | null
+  } catch {
+    return null
+  }
+}
+
+function findCachedPlace(id: string): Place | null {
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i)
+      if (!key?.startsWith('findly:places:')) continue
+      const hit = (JSON.parse(localStorage.getItem(key) ?? '[]') as Place[]).find((p) => p.id === id)
+      if (hit) return hit
+    }
+  } catch {
+    // ignoré
+  }
+  return null
+}
+
 /** Mes lieux, du plus récent au plus ancien. */
 export async function listMyPlaces(userId: string): Promise<Place[]> {
   return unwrap(await supabase.from('places').select(COLUMNS).eq('user_id', userId).order('created_at', { ascending: false }))
 }
 
-/** Un lieu (le mien ou partagé avec moi) ; null s'il n'existe pas ou n'est plus accessible. */
+/** Un lieu (le mien ou partagé avec moi) ; null s'il n'existe pas ou n'est plus accessible. Hors connexion : la copie locale. */
 export async function getPlace(id: string): Promise<Place | null> {
-  return unwrap(await supabase.from('places').select(COLUMNS).eq('id', id).maybeSingle())
+  try {
+    return unwrap(await supabase.from('places').select(COLUMNS).eq('id', id).maybeSingle())
+  } catch (err) {
+    if (!navigator.onLine || (err instanceof Error && /fetch|network/i.test(err.message))) {
+      const cached = findCachedPlace(id)
+      if (cached) return cached
+    }
+    throw err
+  }
 }
 
 export async function createPlace(place: PlaceInsert): Promise<Place> {

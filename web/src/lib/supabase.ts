@@ -27,3 +27,23 @@ export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey, {
     detectSessionInUrl: true,
   },
 })
+
+/**
+ * Données « Mes lieux » gardées sur l'appareil (hors connexion, badges vus, photos en cache) :
+ * effacées à la déconnexion et à la suppression du compte.
+ */
+export function clearLocalPlaceData(): void {
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const key = localStorage.key(i)
+      if (key && /^findly:(places|offline-map|badges|shared-seen):/.test(key)) localStorage.removeItem(key)
+    }
+  } catch {
+    // stockage indisponible
+  }
+  if (typeof caches !== 'undefined') void caches.delete('findly-photos').catch(() => {})
+}
+
+supabase.auth.onAuthStateChange((event) => {
+  if (event === 'SIGNED_OUT') clearLocalPlaceData()
+})

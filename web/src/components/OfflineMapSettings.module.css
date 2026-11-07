@@ -1,0 +1,40 @@
+.block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 14px 0;
+}
+
+.title {
+  font-weight: 700;
+}
+
+.text {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.bar {
+  display: block;
+  width: 100%;
+  height: 10px;
+  overflow: hidden;
+  border-radius: var(--r-button);
+  background: var(--surface-2);
+}
+
+.bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #8fb8ff;
+  transition: width 200ms ease;
+}
+
+.error {
+  color: var(--danger);
+  font-size: 14px;
+  font-weight: 600;
+}

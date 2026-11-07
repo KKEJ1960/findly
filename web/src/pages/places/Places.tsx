@@ -11,6 +11,7 @@ import { usePosition } from '../../hooks/usePosition'
 import { distanceMeters, formatDistance } from '../../lib/geo'
 import { ApiError } from '../../lib/api'
 import { markSharedSeen, seenShared } from '../../lib/fun'
+import { canDownload, needsSync, syncOfflineMap } from '../../lib/offlineMap'
 import { useBadges } from '../../hooks/useBadges'
 import { firstName } from '../../lib/people'
 import { listSharedWithMe, PLACES_LIMIT, saveSharedPlace, visitsLabel, type SharedPlace } from '../../lib/places'
@@ -38,7 +39,19 @@ export default function Places() {
   const session = useSession()
   const userId = session.user?.id ?? null
   const me = session.status === 'ready' ? session.profile : null
-  const { places, error, reload } = useMyPlaces(userId)
+  const { places, error, offline, reload } = useMyPlaces(userId)
+
+  // Carte hors connexion : en arrière-plan, quand des fanions ne sont pas encore couverts
+  // (ou une fois par semaine), si l'appareil est en ligne et hors mode économie de données.
+  useEffect(() => {
+    if (!userId || !places || places.length === 0 || offline || !canDownload() || !needsSync(userId, places)) return
+    const controller = new AbortController()
+    const timer = setTimeout(() => void syncOfflineMap(userId, places, undefined, controller.signal).catch(() => {}), 4000)
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [userId, places, offline])
   const [shared, setShared] = useState<SharedPlace[] | null>(null)
   const [savedMessage, setSavedMessage] = useState<string | null>(null)
   const [saving, setSaving] = useState<string | null>(null)
@@ -124,13 +137,13 @@ export default function Places() {
         )}
       </header>
 
-      <Link to="/lieux/badges" className={styles.badgesLink}>
+      <Link to="/trophees" className={styles.badgesLink}>
         <span className={styles.badgesMedal} aria-hidden="true">
           ★
         </span>
         <span className={styles.badgesText}>
-          <strong>Mes badges</strong>
-          <span>{badges ? `${wonBadges} sur ${badges.length} gagnés` : '…'}</span>
+          <strong>Mes trophées</strong>
+          <span>{badges ? `${wonBadges} badges sur ${badges.length} · stats` : '…'}</span>
         </span>
         <span aria-hidden="true">›</span>
       </Link>
@@ -149,6 +162,11 @@ export default function Places() {
         </Link>
       )}
 
+      {offline && (
+        <p className={styles.offline} role="status">
+          Hors connexion : tes lieux et la carte autour de tes fanions restent disponibles.
+        </p>
+      )}
       {error && (
         <p className={ui.error} role="alert">
           Impossible de charger tes lieux.

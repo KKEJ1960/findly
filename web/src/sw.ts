@@ -3,7 +3,10 @@
 
 import { clientsClaim } from 'workbox-core'
 import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from 'workbox-precaching'
+import { CacheableResponsePlugin } from 'workbox-cacheable-response'
+import { ExpirationPlugin } from 'workbox-expiration'
 import { NavigationRoute, registerRoute } from 'workbox-routing'
+import { CacheFirst, StaleWhileRevalidate } from 'workbox-strategies'
 
 declare let self: ServiceWorkerGlobalScope
 
@@ -16,6 +19,35 @@ cleanupOutdatedCaches()
 
 // Navigation hors ligne : toutes les routes de l'app servent index.html.
 registerRoute(new NavigationRoute(createHandlerBoundToURL('index.html')))
+
+// -----------------------------------------------------------------------------
+// Carte hors connexion (OpenFreeMap) : style, polices et icônes mis à jour en arrière-plan ;
+// morceaux de carte (tuiles) gardés 60 jours. L'appli pré-télécharge les tuiles autour
+// de mes fanions (lib/offlineMap.ts) : elles passent par ce même cache.
+// -----------------------------------------------------------------------------
+const okOnly = new CacheableResponsePlugin({ statuses: [200] })
+
+registerRoute(
+  ({ url }) => url.hostname === 'tiles.openfreemap.org' && !url.pathname.endsWith('.pbf'),
+  new StaleWhileRevalidate({ cacheName: 'findly-map-style', plugins: [okOnly, new ExpirationPlugin({ maxEntries: 60 })] }),
+)
+
+registerRoute(
+  ({ url }) => url.hostname === 'tiles.openfreemap.org' && url.pathname.endsWith('.pbf'),
+  new CacheFirst({
+    cacheName: 'findly-map-tiles',
+    plugins: [okOnly, new ExpirationPlugin({ maxEntries: 4000, maxAgeSeconds: 60 * 24 * 3600, purgeOnQuotaError: true })],
+  }),
+)
+
+// Photos de mes lieux déjà affichées (URL signées, stables) : visibles hors connexion.
+registerRoute(
+  ({ url }) => url.hostname === 'res.cloudinary.com' && url.pathname.includes('/image/authenticated/'),
+  new CacheFirst({
+    cacheName: 'findly-photos',
+    plugins: [okOnly, new ExpirationPlugin({ maxEntries: 300, maxAgeSeconds: 30 * 24 * 3600, purgeOnQuotaError: true })],
+  }),
+)
 
 // Nouvelle version : elle prend la main dès son installation, sans attendre l'accord de la
 // page. Sinon, une page d'une ancienne version (qui ne sait pas demander la mise à jour)

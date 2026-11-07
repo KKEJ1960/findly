@@ -34,6 +34,8 @@ type Props = {
   draft?: { position: LatLng; icon: PlaceIconName; color: string; onMove: (p: LatLng) => void } | null
   /** Itinéraire ([lng, lat]…). */
   line?: [number, number][][] | null
+  /** Pointillés : direction à vol d'oiseau (hors connexion). */
+  dashed?: boolean
   /** Change quand il faut recadrer. */
   fitKey: string
   bottomInset?: number
@@ -58,7 +60,7 @@ function fanionElement(place: Pick<MapPlace, 'icon' | 'color' | 'name' | 'visits
 // Pied du mât : x = 14/64 de la largeur, en bas.
 const FANION_OFFSET: [number, number] = [FANION_SIZE / 2 - (14 / 64) * FANION_SIZE, (3 / 80) * FANION_HEIGHT]
 
-export default function PlacesMap({ me, meAvatar, places = [], onPick, draft, line = null, fitKey, bottomInset = 0, rightInset = 0, nav = null, fog = false }: Props) {
+export default function PlacesMap({ me, meAvatar, places = [], onPick, draft, line = null, dashed = false, fitKey, bottomInset = 0, rightInset = 0, nav = null, fog = false }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibre | null>(null)
   const meMarker = useRef<Marker | null>(null)
@@ -131,7 +133,7 @@ export default function PlacesMap({ me, meAvatar, places = [], onPick, draft, li
         type: 'symbol',
         source: 'places',
         filter: ['has', 'point_count'],
-        layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-font': ['Noto Sans Bold'], 'text-size': 15 },
+        layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-font': ['Noto Sans Regular'], 'text-size': 15 },
         paint: { 'text-color': '#121110' },
       })
       map.on('click', 'clusters', async (e) => {
@@ -290,7 +292,8 @@ export default function PlacesMap({ me, meAvatar, places = [], onPick, draft, li
     const source = mapRef.current?.getSource<GeoJSONSource>('route')
     if (!ready || !source) return
     source.setData(line ? { type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: line } } : EMPTY)
-  }, [ready, line])
+    mapRef.current?.setPaintProperty('route', 'line-dasharray', dashed ? [1.5, 1.5] : [1, 0])
+  }, [ready, line, dashed])
 
   // ------------------------------------------------------------------ Guidage
   const navOn = nav !== null

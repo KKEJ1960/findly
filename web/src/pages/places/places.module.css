@@ -139,6 +139,16 @@
   font-size: 20px;
 }
 
+/* Hors connexion. */
+.offline {
+  padding: 12px 14px;
+  border: 1px dashed #8fb8ff;
+  border-radius: 14px;
+  color: #8fb8ff;
+  font-size: 14px;
+  font-weight: 700;
+}
+
 /* Accès aux badges. */
 .badgesLink {
   display: flex;

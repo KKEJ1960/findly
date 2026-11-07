@@ -216,6 +216,28 @@ await step(5, "Visites : record_visit propriétaire seulement, 1 fois par heure"
   });
 });
 
+await step("5b", "Statistiques : dates des visites et distance guidée (sans position)", async (check) => {
+  await check("5d. la visite comptée est datée ; personne d'autre ne la lit", async () => {
+    const { data: mine } = await A.from("place_visits").select("place_id, visited_at").eq("place_id", ctx.place.id);
+    assert(mine.length === 1, `${mine.length} visite(s) datée(s)`);
+    const { data: other } = await C.from("place_visits").select("place_id").eq("place_id", ctx.place.id);
+    assert(other.length === 0, "visible par un autre compte");
+  });
+  await check("5e. distance guidée : additionnée, plafonnée à 100 km, ignorée sous 30 m", async () => {
+    await rpc(A, "add_guided_trip", { p_meters: 1250 });
+    await rpc(A, "add_guided_trip", { p_meters: 20 });
+    await rpc(A, "add_guided_trip", { p_meters: 900000 });
+    const { data } = await A.from("user_stats").select("guided_meters, guided_trips").eq("user_id", ids.A).single();
+    assert(data.guided_meters === 101250 && data.guided_trips === 2, JSON.stringify(data));
+    const { data: other } = await C.from("user_stats").select("user_id").eq("user_id", ids.A);
+    assert(other.length === 0, "statistiques lisibles par un autre compte");
+  });
+  await check("5f. statistiques non modifiables directement", async () => {
+    const r = await A.from("user_stats").update({ guided_meters: 999999999 }).eq("user_id", ids.A).select();
+    assert(r.error || (r.data ?? []).length === 0, "modifiées par l'app");
+  });
+});
+
 await step(6, "Itinéraires : place_route_access", async (check) => {
   await check("6a. propriétaire et destinataire autorisés", async () => {
     await rpc(A, "place_route_access", { p_place_id: ctx.place.id, p_consume: false });
@@ -388,6 +410,18 @@ await step(11, "Photos : signature d'envoi et URL signées réservées aux bons 
     const r = await photoFn(C, { action: "delete", publicId: `findly/${ids.B}/${place.id}/photo` });
     assert(r.status === 401, `${r.status}`);
     assert((await photoFn(B, { action: "usage" })).data.count === 1, "photo supprimée");
+  });
+});
+
+await step("11b", "Retrouvailles comptées pour les deux (total, rapides, record)", async (check) => {
+  await check("11j. « On s'est trouvés ! » : +1 pour chacun, rapide car moins de 5 min", async () => {
+    const session = await rpc(B, "create_search", { p_target_id: ids.D });
+    await rpc(D, "accept_search", { p_session_id: session.id });
+    await rpc(B, "mark_found", { p_session_id: session.id });
+    for (const [name, client] of [["B", B], ["D", D]]) {
+      const { data } = await client.from("user_stats").select("found_total, found_fast, best_found_seconds").eq("user_id", ids[name]).single();
+      assert(data.found_total === 1 && data.found_fast === 1 && data.best_found_seconds !== null && data.best_found_seconds < 300, `${name} : ${JSON.stringify(data)}`);
+    }
   });
 });
 

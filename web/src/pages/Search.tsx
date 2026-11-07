@@ -9,6 +9,7 @@ import { QrCode } from '../components/QrCode'
 import { SignalOverlay } from '../components/SignalOverlay'
 import { useCompass } from '../hooks/useCompass'
 import { DESKTOP_QUERY, useMediaQuery } from '../hooks/useMediaQuery'
+import { useGuidedDistance } from '../hooks/useGuidedDistance'
 import { useNavigation } from '../hooks/useNavigation'
 import { useWakeLock } from '../hooks/useWakeLock'
 import { useMySettings } from '../hooks/useMySettings'
@@ -305,6 +306,7 @@ function Live({ details, now }: { details: SearchDetails; now: number }) {
     onReroute: () => setReroute((r) => r + 1),
   })
   const screenOn = useWakeLock(navigating)
+  useGuidedDistance(navigating, sharing.me)
   const canNavigate =
     !!route.result?.steps?.length && effectiveMode !== 'transit' && effectiveMode !== 'plane' && !sharing.longDistance && !!peerPos
   const startNav = () => {

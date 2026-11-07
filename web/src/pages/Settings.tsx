@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { PageHeader } from '../components/PageHeader'
+import { OfflineMapSettings } from '../components/OfflineMapSettings'
 import { PushSettings } from '../components/PushSettings'
 import { Sheet } from '../components/Sheet'
 import { Switch } from '../components/Switch'
@@ -95,6 +96,7 @@ function MyPlacesSection({ userId }: { userId: string | null }) {
       <Link to="/lieux" className={styles.linkRow}>
         Voir mon carnet <span aria-hidden="true">›</span>
       </Link>
+      <OfflineMapSettings userId={userId} />
       {counts !== null && counts.places > 0 && (
         <button type="button" className={styles.dangerRow} onClick={() => setConfirm(true)}>
           Supprimer tous mes lieux

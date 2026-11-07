@@ -12,7 +12,7 @@ import type {
   UserSettingsUpdate,
 } from './database.types'
 import { sanitizeAvatarConfig } from './avatar'
-import { supabase } from './supabase'
+import { clearLocalPlaceData, supabase } from './supabase'
 
 /** Un pote (amitié acceptée), tel que renvoyé par list_my_friends(). */
 export type Friend = {
@@ -470,5 +470,6 @@ export async function updateMySettings(userId: string, patch: UserSettingsUpdate
 /** Supprime définitivement le compte connecté (profil, amis, recherches, abonnements), puis déconnecte. */
 export async function deleteMyAccount(): Promise<void> {
   unwrap(await supabase.rpc('delete_my_account'))
+  clearLocalPlaceData()
   await supabase.auth.signOut({ scope: 'local' })
 }

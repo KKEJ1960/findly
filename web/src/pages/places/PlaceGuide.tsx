@@ -13,6 +13,7 @@ import { useCompass } from '../../hooks/useCompass'
 import { DESKTOP_QUERY, useMediaQuery } from '../../hooks/useMediaQuery'
 import { useMySettings } from '../../hooks/useMySettings'
 import { usePosition } from '../../hooks/usePosition'
+import { useGuidedDistance } from '../../hooks/useGuidedDistance'
 import { useNavigation } from '../../hooks/useNavigation'
 import { useRoute } from '../../hooks/useRoute'
 import { useWakeLock } from '../../hooks/useWakeLock'
@@ -95,6 +96,8 @@ function Guide({ place }: { place: Place }) {
     onReroute: () => setReroute((r) => r + 1),
   })
   const screenOn = useWakeLock(navigating)
+  // Distance parcourue (total seulement) : comptée jusqu'à l'arrivée ou « Quitter ».
+  useGuidedDistance(navigating && arrived === null, fix)
   const canNavigate = !!route.result?.steps?.length && effectiveMode !== 'transit'
 
   const start = () => {
@@ -234,9 +237,13 @@ function Guide({ place }: { place: Place }) {
       </>
     )
   } else if (route.loading) summary = <span className={search.muted}>Calcul de l’itinéraire…</span>
+  else if (route.error && !navigator.onLine)
+    summary = <span className={search.muted}>Hors connexion : direction à vol d’oiseau. La flèche te guide au dernier mètre.</span>
   else if (route.error) summary = <span className={search.muted}>{ROUTE_ERROR_TEXT[route.error]}</span>
 
-  const line = route.result?.geometry ?? null
+  // Sans réseau (ou sans itinéraire) : ligne droite vers le fanion, en pointillés.
+  const birdLine = !route.result && fix && (route.error || !navigator.onLine) ? [[[fix.lng, fix.lat], [place.lng, place.lat]] as [number, number][]] : null
+  const line = route.result?.geometry ?? birdLine
 
   return (
     <div className={search.mapScreen} style={{ ['--map-panel-height' as string]: `${isDesktop ? 0 : panelHeight}px` }}>
@@ -246,6 +253,7 @@ function Guide({ place }: { place: Place }) {
           meAvatar={me ? { name: me.display_name, color: me.avatar_color, config: me.avatar_config } : null}
           places={[place]}
           line={line}
+          dashed={!!birdLine}
           nav={navigating && nav.position ? { position: nav.position, heading: nav.heading, zoom: nav.zoom, top: 200, bottom: 130 } : null}
           fitKey={`${!!fix}|${effectiveMode}|${line ? line.length : 0}|${route.result?.duration ?? ''}`}
           bottomInset={isDesktop ? 0 : panelHeight}
