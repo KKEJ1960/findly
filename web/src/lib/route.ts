@@ -28,12 +28,45 @@ export type RouteStep = {
   exit?: number
 }
 
+/** Étape d'un trajet en transports (heures ISO). */
+export type TransitLeg =
+  | { kind: 'walk'; duration: number; distance: number; to: string | null; geometry: number | null }
+  | { kind: 'wait'; duration: number }
+  | {
+      kind: 'ride'
+      line: TransitLine
+      direction: string
+      from: { name: string; id: string | null }
+      to: { name: string; id: string | null }
+      departure: string
+      arrival: string
+      baseDeparture: string | null
+      baseArrival: string | null
+      stops: number
+      realtime: boolean
+      lineId: string | null
+      disruption: string | null
+      geometry: number | null
+    }
+
+export type RideLeg = Extract<TransitLeg, { kind: 'ride' }>
+
+export type TransitPlan = {
+  departure: string
+  arrival: string
+  legs: TransitLeg[]
+  realtime: boolean
+  alternatives: { departure: string; arrival: string; firstLine: string | null }[]
+}
+
+export type Departure = { time: string; baseTime: string | null; realtime: boolean; direction: string }
+
 export type RouteResult = {
   mode: RoutedMode
   distance: number
   duration: number
   geometry: [number, number][][]
-  transit?: { transfers: number; lines: TransitLine[] }
+  transit?: { transfers: number; lines: TransitLine[]; plan?: TransitPlan }
   steps?: RouteStep[]
 }
 
@@ -94,6 +127,11 @@ export const routeAccessKey = (access: RouteAccess | undefined) =>
 
 export function fetchRoute(access: RouteAccess, from: LatLng, to: LatLng, mode: RoutedMode): Promise<RouteResult> {
   return invoke<RouteResult>({ action: 'route', ...access, from, to, mode })
+}
+
+/** Prochains passages à l'arrêt de montée (temps réel si le réseau le fournit). */
+export function fetchDepartures(access: RouteAccess, stopId: string, lineId: string | null, direction: string | null): Promise<{ departures: Departure[] }> {
+  return invoke({ action: 'departures', ...access, stopId, lineId, direction })
 }
 
 /** Nom proposé pour un nouveau fanion (lieu, rue ou quartier le plus proche). */

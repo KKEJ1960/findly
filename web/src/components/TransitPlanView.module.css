@@ -1,0 +1,220 @@
+.plan {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Ce qu'il faut faire maintenant. */
+.now {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface-2);
+}
+
+.nowRiding {
+  border-color: var(--success);
+}
+
+.nowKicker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.nowMain {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.nowMeta {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.live {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--success);
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.live::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--success);
+  animation: kf-blink 1.6s ease-in-out infinite;
+}
+
+@keyframes kf-blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+/* Étapes. */
+.legs {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.icon {
+  display: inline-grid;
+  width: 22px;
+  place-items: center;
+}
+
+.walk,
+.arrival {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 4px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.arrival strong {
+  color: var(--text);
+}
+
+.ride {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-left: 4px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.rideActive {
+  background: var(--surface-2);
+}
+
+.rideGone {
+  opacity: 0.5;
+}
+
+.rideHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.direction {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.stops {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.stops strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.between {
+  padding-left: 46px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.late {
+  color: var(--accent);
+  font-weight: 800;
+}
+
+.early {
+  color: var(--success);
+  font-weight: 800;
+}
+
+.nexts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.nextLive {
+  color: var(--success);
+}
+
+.disruption {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 90, 31, 0.12);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.alternatives {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.alt {
+  padding: 3px 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-button);
+  color: var(--text);
+}
+
+.footnote {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live::before {
+    animation: none;
+  }
+}

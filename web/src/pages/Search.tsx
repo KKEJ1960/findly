@@ -5,6 +5,7 @@ import { ChevronLeftIcon } from '../components/icons'
 import { DebugPanel } from '../components/DebugPanel'
 import { LastMeter } from '../components/LastMeter'
 import { NavigationHud } from '../components/NavigationHud'
+import { TransitPlanView } from '../components/TransitPlanView'
 import { QrCode } from '../components/QrCode'
 import { SignalOverlay } from '../components/SignalOverlay'
 import { useCompass } from '../hooks/useCompass'
@@ -19,6 +20,7 @@ import { Sheet } from '../components/Sheet'
 import { useLiveSearch } from '../hooks/useLiveSearch'
 import { useNow } from '../hooks/useNow'
 import { useRoute } from '../hooks/useRoute'
+import { useTransitPlan } from '../hooks/useTransitPlan'
 import { isLive, useSearchDetails } from '../hooks/useSearchDetails'
 import { ApiError, endSearch, extendSession, markFound, respondExtension, type SearchDetails } from '../lib/api'
 import {
@@ -267,7 +269,11 @@ function Live({ details, now }: { details: SearchDetails; now: number }) {
   const modes: TravelMode[] = ['walk', 'bike', 'car', 'transit', ...(distance !== null && distance >= PLANE_DISTANCE_M ? (['plane'] as const) : [])]
 
   const [reroute, setReroute] = useState(0)
-  const route = useRoute({ sessionId: id }, sharing.me, peerPos, effectiveMode, !!peerPos && !sharing.stopped, { reroute })
+  // Transports en commun : trajet vivant (temps réel, recalculé en avançant) ; autres modes : itinéraire classique.
+  const transitMode = effectiveMode === 'transit'
+  const roadRoute = useRoute({ sessionId: id }, sharing.me, peerPos, effectiveMode, !!peerPos && !sharing.stopped && !transitMode, { reroute })
+  const transit = useTransitPlan({ sessionId: id }, sharing.me, peerPos, !!peerPos && !sharing.stopped && transitMode)
+  const route = transitMode ? transit : roadRoute
   const plane = effectiveMode === 'plane' && sharing.me && peerPos && distance !== null
 
   // Longue distance : nom de la ville de l'ami (géocodage inverse côté serveur, une fois).
@@ -389,6 +395,8 @@ function Live({ details, now }: { details: SearchDetails; now: number }) {
     )
   } else if (route.outsideIdf) {
     summary = <span className={styles.muted}>Les transports sont calculés par ton appli GPS.</span>
+  } else if (transitMode && transit.result?.transit?.plan) {
+    summary = <TransitPlanView state={transit} plan={transit.result.transit.plan} destination={`à ${name}`} />
   } else if (route.result) {
     summary = (
       <>

@@ -13,9 +13,48 @@ export type RouteAccess = { sessionId: string } | { placeId: string | null };
 
 export type RouteRequest =
   | { action: "route"; access: RouteAccess; from: Point; to: Point; mode: Mode }
-  | { action: "reverse"; access: RouteAccess; point: Point; detail: "city" | "place" };
+  | { action: "reverse"; access: RouteAccess; point: Point; detail: "city" | "place" }
+  | { action: "departures"; access: RouteAccess; stopId: string; lineId: string | null; direction: string | null };
 
 export type TransitLine = { label: string; mode: string; color: string | null; textColor: string | null };
+
+/** Étape d'un trajet en transports (feuille de route façon IDFM). Heures en ISO (fuseau de Paris). */
+export type TransitLeg =
+  | { kind: "walk"; duration: number; distance: number; to: string | null; geometry: number | null }
+  | { kind: "wait"; duration: number }
+  | {
+    kind: "ride";
+    line: TransitLine;
+    /** Terminus affiché (« direction La Défense »). */
+    direction: string;
+    from: { name: string; id: string | null };
+    to: { name: string; id: string | null };
+    departure: string;
+    arrival: string;
+    /** Heures prévues au plan de transport (différentes = retard ou avance). */
+    baseDeparture: string | null;
+    baseArrival: string | null;
+    /** Nombre d'arrêts entre la montée et la descente. */
+    stops: number;
+    /** Données temps réel du réseau (sinon horaire théorique). */
+    realtime: boolean;
+    lineId: string | null;
+    /** Perturbation signalée sur ce trajet (texte court). */
+    disruption: string | null;
+    geometry: number | null;
+  };
+
+export type TransitPlan = {
+  departure: string;
+  arrival: string;
+  legs: TransitLeg[];
+  realtime: boolean;
+  /** Autres départs possibles (trajets suivants). */
+  alternatives: { departure: string; arrival: string; firstLine: string | null }[];
+};
+
+/** Prochain passage à un arrêt (temps réel si disponible). */
+export type Departure = { time: string; baseTime: string | null; realtime: boolean; direction: string };
 
 /**
  * Étape du guidage pas à pas (openrouteservice) : la manœuvre a lieu au point
@@ -42,7 +81,7 @@ export type RouteResult = {
   duration: number;
   /** Tracé : une liste de lignes [lng, lat]. */
   geometry: [number, number][][];
-  transit?: { transfers: number; lines: TransitLine[] };
+  transit?: { transfers: number; lines: TransitLine[]; plan?: TransitPlan };
   /** Guidage pas à pas (à pied, vélo, voiture). */
   steps?: RouteStep[];
 };
@@ -87,6 +126,14 @@ export function parseRequest(body: unknown): RouteRequest | null {
     return { action: "reverse", access: access ?? { placeId: null }, point, detail };
   }
   if (!access || ("placeId" in access && access.placeId === null)) return null;
+  if (b.action === "departures") {
+    // Identifiants Navitia : « stop_point:IDFM:22101 », « line:IDFM:C01742 ».
+    const ID = /^[A-Za-z_]+:[A-Za-z0-9:_.-]{1,80}$/;
+    if (typeof b.stopId !== "string" || !ID.test(b.stopId)) return null;
+    const lineId = typeof b.lineId === "string" && ID.test(b.lineId) ? b.lineId : null;
+    const direction = typeof b.direction === "string" ? b.direction.slice(0, 120) : null;
+    return { action: "departures", access, stopId: b.stopId, lineId, direction };
+  }
   if (b.action !== "route" || typeof b.mode !== "string" || !MODES.has(b.mode)) return null;
   const from = parsePoint(b.from);
   const to = parsePoint(b.to);
@@ -101,6 +148,7 @@ export function isInIleDeFrance({ lat, lng }: Point): boolean {
 /** Clé de cache (≈ 10 m) : deux demandes presque identiques partagent le résultat. */
 export function cacheKey(req: RouteRequest): string {
   const r = (p: Point) => `${p.lat.toFixed(4)},${p.lng.toFixed(4)}`;
+  if (req.action === "departures") return `dep|${req.stopId}|${req.lineId ?? ""}|${req.direction ?? ""}`;
   return req.action === "reverse" ? `rev-${req.detail}|${r(req.point)}` : `${req.mode}|${r(req.from)}|${r(req.to)}`;
 }
 
@@ -175,36 +223,193 @@ export function lineLabel(commercialMode: string, code: string): string {
 const hexColor = (value: unknown): string | null =>
   typeof value === "string" && /^[0-9a-f]{6}$/i.test(value) ? `#${value}` : null;
 
+/**
+ * Heure Navitia « 20261111T143200 » (heure de Paris, sans fuseau) → ISO avec le bon décalage
+ * (heure d'été / d'hiver), pour que l'app calcule les comptes à rebours sans se tromper.
+ */
+export function parisToIso(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const m = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})$/.exec(value);
+  if (!m) return null;
+  const [, y, mo, d, h, mi, se] = m.map(Number) as number[];
+  const asUtc = Date.UTC(y!, mo! - 1, d!, h!, mi!, se!);
+  // Décalage de Paris à cet instant (1 h l'hiver, 2 h l'été).
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "Europe/Paris", hour12: false, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" })
+    .formatToParts(new Date(asUtc));
+  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value);
+  const shown = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour") % 24, get("minute"), get("second"));
+  const offset = shown - asUtc;
+  return new Date(asUtc - offset).toISOString();
+}
+
+const text = (v: unknown): string | null => (typeof v === "string" && v.trim() !== "" ? v.trim() : null);
+
+// deno-lint-ignore no-explicit-any
+function rideLine(info: any): TransitLine {
+  const mode = String(info.commercial_mode ?? info.physical_mode ?? "Transport");
+  const code = String(info.code ?? info.label ?? "");
+  return { label: lineLabel(mode, code), mode, color: hexColor(info.color), textColor: hexColor(info.text_color) };
+}
+
+/** Nom d'arrêt : « Parvis Gare / Poissy (Poissy) » → « Parvis Gare / Poissy » (la ville est déjà dans le nom). */
+export function cleanStop(value: unknown): string {
+  const raw = text(value) ?? "Arrêt";
+  const m = /^(.*?)\s*\(([^)]*)\)$/.exec(raw);
+  if (m && m[1] && m[2] && m[1].trim().toLowerCase().includes(m[2].trim().toLowerCase())) return m[1].trim();
+  return raw;
+}
+
+/** Perturbations qui changent vraiment le trajet (pas les pannes d'ascenseur ou d'escalator). */
+const SERIOUS_EFFECTS = new Set(["NO_SERVICE", "REDUCED_SERVICE", "SIGNIFICANT_DELAYS", "DETOUR", "MODIFIED_SERVICE", "STOP_MOVED"]);
+
+// deno-lint-ignore no-explicit-any
+export function seriousDisruption(d: any): string | null {
+  if (!d) return null;
+  const effect = String(d.severity?.effect ?? "").toUpperCase();
+  // deno-lint-ignore no-explicit-any
+  const raw = d.messages?.find((m: any) => typeof m?.text === "string")?.text ?? null;
+  if (!raw) return null;
+  const message = String(raw)
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&(#39|apos);/g, "’")
+    .replace(/&quot;/g, '"')
+    .replace(/^[^\p{L}\p{N}]+/u, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (/ascenseur|escalier|escalator|elevator/i.test(message)) return null;
+  if (effect && !SERIOUS_EFFECTS.has(effect)) return null;
+  return message.slice(0, 200);
+}
+
+/** Nettoie la direction (« Saint-Germain-en-Laye (Saint-Germain-en-Laye) » → « Saint-Germain-en-Laye »). */
+export function cleanDirection(value: unknown): string {
+  const raw = text(value) ?? "";
+  const m = /^(.*?)\s*\(([^)]*)\)$/.exec(raw);
+  if (m && m[1] && m[2] && m[1].trim().toLowerCase().includes(m[2].trim().toLowerCase())) return m[1].trim();
+  return raw;
+}
+
 export function parsePrimJourneys(json: unknown): RouteResult | null {
   // deno-lint-ignore no-explicit-any
   const journeys: any[] = Array.isArray((json as any)?.journeys) ? (json as any).journeys : [];
   if (journeys.length === 0) return null;
   const journey = journeys.find((j) => j?.type === "best") ?? journeys[0];
   if (typeof journey?.duration !== "number") return null;
+  // deno-lint-ignore no-explicit-any
+  const disruptions: any[] = Array.isArray((json as any)?.disruptions) ? (json as any).disruptions : [];
 
   const geometry: [number, number][][] = [];
   const lines: TransitLine[] = [];
+  const legs: TransitLeg[] = [];
+  let anyRealtime = false;
   // deno-lint-ignore no-explicit-any
   for (const section of (journey.sections ?? []) as any[]) {
     const coords = section?.geojson?.coordinates;
+    let geomIndex: number | null = null;
     if (Array.isArray(coords) && coords.length > 1 && coords.every(isCoord)) {
       geometry.push(coords.map((c: [number, number]) => [c[0], c[1]] as [number, number]));
+      geomIndex = geometry.length - 1;
     }
+    const duration = typeof section?.duration === "number" ? section.duration : 0;
     if (section?.type === "public_transport") {
       const info = section.display_informations ?? {};
-      const mode = String(info.commercial_mode ?? info.physical_mode ?? "Transport");
-      const code = String(info.code ?? info.label ?? "");
-      lines.push({ label: lineLabel(mode, code), mode, color: hexColor(info.color), textColor: hexColor(info.text_color) });
+      const line = rideLine(info);
+      lines.push(line);
+      const realtime = section.data_freshness === "realtime" || section.data_freshness === "adapted_schedule";
+      anyRealtime ||= realtime;
+      // Liens Navitia : sur la section ET dans display_informations.
+      // deno-lint-ignore no-explicit-any
+      const links: any[] = [...(Array.isArray(section.links) ? section.links : []), ...(Array.isArray(info.links) ? info.links : [])];
+      const lineLink = links.find((l) => l?.type === "line")?.id ?? null;
+      const disruptionIds = new Set(links.filter((l) => l?.type === "disruption").map((l) => l.id));
+      const message = disruptions.filter((d) => disruptionIds.has(d?.id)).map(seriousDisruption).find((m) => m) ?? null;
+      const stopTimes = Array.isArray(section.stop_date_times) ? section.stop_date_times.length : 0;
+      legs.push({
+        kind: "ride",
+        line,
+        direction: cleanDirection(info.direction ?? info.headsign),
+        from: { name: cleanStop(section.from?.name), id: text(section.from?.stop_point?.id ?? section.from?.id) },
+        to: { name: cleanStop(section.to?.name), id: text(section.to?.stop_point?.id ?? section.to?.id) },
+        departure: parisToIso(section.departure_date_time) ?? "",
+        arrival: parisToIso(section.arrival_date_time) ?? "",
+        baseDeparture: parisToIso(section.base_departure_date_time),
+        baseArrival: parisToIso(section.base_arrival_date_time),
+        stops: Math.max(1, stopTimes - 1),
+        realtime,
+        lineId: text(lineLink),
+        disruption: message,
+        geometry: geomIndex,
+      });
+    } else if (section?.type === "street_network" || section?.type === "transfer" || section?.type === "crow_fly") {
+      if (duration > 0) {
+        legs.push({
+          kind: "walk",
+          duration,
+          distance: typeof section.geojson?.properties?.[0]?.length === "number" ? section.geojson.properties[0].length : 0,
+          to: section.to?.name ? cleanStop(section.to.name) : null,
+          geometry: geomIndex,
+        });
+      }
+    } else if (section?.type === "waiting" && duration > 0) {
+      legs.push({ kind: "wait", duration });
     }
   }
+
+  const alternatives = journeys
+    .filter((j) => j !== journey && typeof j?.departure_date_time === "string")
+    .map((j) => {
+      // deno-lint-ignore no-explicit-any
+      const firstRide = (j.sections ?? []).find((s: any) => s?.type === "public_transport");
+      return {
+        departure: parisToIso(j.departure_date_time) ?? "",
+        arrival: parisToIso(j.arrival_date_time) ?? "",
+        firstLine: firstRide ? rideLine(firstRide.display_informations ?? {}).label : null,
+      };
+    })
+    // Ni départ déjà passé (avant le trajet proposé), ni doublon.
+    .filter((a, i, all) => a.departure && a.departure > (parisToIso(journey.departure_date_time) ?? "") && all.findIndex((b) => b.departure === a.departure && b.firstLine === a.firstLine) === i)
+    .sort((a, b) => a.departure.localeCompare(b.departure))
+    .slice(0, 4);
 
   return {
     mode: "transit",
     distance: geometry.reduce((sum, line) => sum + lineLength(line), 0),
     duration: journey.duration,
     geometry,
-    transit: { transfers: typeof journey.nb_transfers === "number" ? journey.nb_transfers : Math.max(0, lines.length - 1), lines },
+    transit: {
+      transfers: typeof journey.nb_transfers === "number" ? journey.nb_transfers : Math.max(0, lines.length - 1),
+      lines,
+      plan: {
+        departure: parisToIso(journey.departure_date_time) ?? "",
+        arrival: parisToIso(journey.arrival_date_time) ?? "",
+        legs,
+        realtime: anyRealtime,
+        alternatives,
+      },
+    },
   };
+}
+
+/** Prochains passages (Navitia /departures), filtrés sur la direction voulue. */
+export function parsePrimDepartures(json: unknown, direction: string | null): Departure[] {
+  // deno-lint-ignore no-explicit-any
+  const list: any[] = Array.isArray((json as any)?.departures) ? (json as any).departures : [];
+  const wanted = direction ? direction.toLowerCase() : null;
+  return list
+    .map((d) => {
+      const info = d?.display_informations ?? {};
+      const dt = d?.stop_date_time ?? {};
+      return {
+        time: parisToIso(dt.departure_date_time) ?? "",
+        baseTime: parisToIso(dt.base_departure_date_time),
+        realtime: dt.data_freshness === "realtime" || dt.data_freshness === "adapted_schedule",
+        direction: cleanDirection(info.direction ?? info.headsign),
+      };
+    })
+    .filter((d) => d.time && (!wanted || d.direction.toLowerCase().includes(wanted) || wanted.includes(d.direction.toLowerCase())))
+    .slice(0, 5);
 }
 
 // -----------------------------------------------------------------------------

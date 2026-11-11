@@ -208,6 +208,10 @@
   left: 0;
   right: 0;
   bottom: 0;
+  /* La feuille de route en transports peut être longue : elle défile, la carte reste visible. */
+  max-height: 64dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -219,6 +223,11 @@
   border-radius: var(--r-card) var(--r-card) 0 0;
   background: var(--surface);
   box-shadow: var(--shadow);
+}
+
+/* Panneau à hauteur limitée : son contenu défile, il n'est jamais écrasé. */
+.panel > * {
+  flex-shrink: 0;
 }
 
 .metrics {
@@ -440,6 +449,7 @@
     left: auto;
     width: var(--side-panel-w);
     max-width: none;
+    max-height: none;
     margin: 0;
     padding: 24px;
     overflow-y: auto;

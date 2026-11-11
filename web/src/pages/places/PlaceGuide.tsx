@@ -8,6 +8,7 @@ import { LocationHelp } from '../../components/LocationHelp'
 import { NavigationHud } from '../../components/NavigationHud'
 import { PageSkeleton } from '../../components/PageSkeleton'
 import { PlaceLastMeter } from '../../components/PlaceLastMeter'
+import { TransitPlanView } from '../../components/TransitPlanView'
 import { Sheet } from '../../components/Sheet'
 import { useCompass } from '../../hooks/useCompass'
 import { DESKTOP_QUERY, useMediaQuery } from '../../hooks/useMediaQuery'
@@ -16,6 +17,7 @@ import { usePosition } from '../../hooks/usePosition'
 import { useGuidedDistance } from '../../hooks/useGuidedDistance'
 import { useNavigation } from '../../hooks/useNavigation'
 import { useRoute } from '../../hooks/useRoute'
+import { useTransitPlan } from '../../hooks/useTransitPlan'
 import { useWakeLock } from '../../hooks/useWakeLock'
 import { maneuverText, nextManeuver, buildTrack, snapToTrack } from '../../lib/navigation'
 import { distanceMeters, formatDistance, formatDuration, isInIleDeFrance } from '../../lib/geo'
@@ -81,10 +83,15 @@ function Guide({ place }: { place: Place }) {
   const [voiceOn, setVoiceOn] = useState(true)
   const [reroute, setReroute] = useState(0)
   const compass = useCompass()
-  const route = useRoute({ placeId: place.id }, fix, place, effectiveMode, !!fix && arrived === null && (distance ?? 0) >= LAST_METER_IN_M, {
+  // Transports en commun : trajet vivant (temps réel, recalculé en avançant) ; autres modes : itinéraire classique.
+  const transitMode = effectiveMode === 'transit'
+  const routeEnabled = !!fix && arrived === null && (distance ?? 0) >= LAST_METER_IN_M
+  const roadRoute = useRoute({ placeId: place.id }, fix, place, effectiveMode, routeEnabled && !transitMode, {
     auto: !navigating,
     reroute,
   })
+  const transit = useTransitPlan({ placeId: place.id }, fix, place, routeEnabled && transitMode)
+  const route = transitMode ? transit : roadRoute
   const nav = useNavigation({
     active: navigating,
     route: route.result,
@@ -218,6 +225,8 @@ function Guide({ place }: { place: Place }) {
   if (!fix) summary = <span className={search.muted}>Recherche de ta position…</span>
   else if (distance !== null && distance < LAST_METER_IN_M) summary = <span className={search.muted}>Tu es tout près : suis la flèche.</span>
   else if (route.outsideIdf) summary = <span className={search.muted}>Les transports sont calculés par ton appli GPS.</span>
+  else if (transitMode && transit.result?.transit?.plan)
+    summary = <TransitPlanView state={transit} plan={transit.result.transit.plan} destination="au fanion" />
   else if (route.result) {
     summary = (
       <>

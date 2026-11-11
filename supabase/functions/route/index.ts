@@ -6,6 +6,8 @@
 //   { action: 'route', sessionId | placeId, from: {lat,lng}, to: {lat,lng}, mode: 'walk'|'bike'|'car'|'transit' }
 //   { action: 'reverse', sessionId, point: {lat,lng} }                 → ville (longue distance)
 //   { action: 'reverse', detail: 'place', point: {lat,lng} }           → nom proposé pour un fanion
+//   { action: 'departures', sessionId | placeId, stopId, lineId?, direction? }
+//                                         → prochains passages (temps réel) à l'arrêt de montée
 //
 // Sécurité :
 //   - l'appelant doit être un compte complet ET participant d'une session ACTIVE
@@ -30,6 +32,7 @@ import {
   parseRequest,
   parseReverse,
   parseReversePlace,
+  parsePrimDepartures,
   type RouteAccess,
   type RouteRequest,
 } from "./logic.ts";
@@ -46,7 +49,10 @@ const ORS_API_KEY = requireEnv("ORS_API_KEY");
 const PRIM_API_KEY = requireEnv("PRIM_API_KEY");
 
 const ORS_BASE = "https://api.openrouteservice.org";
-const PRIM_JOURNEYS = "https://prim.iledefrance-mobilites.fr/marketplace/v2/navitia/journeys";
+const PRIM_BASE = "https://prim.iledefrance-mobilites.fr/marketplace/v2/navitia";
+const PRIM_JOURNEYS = `${PRIM_BASE}/journeys`;
+/** Prochains passages : gardés 20 s (temps réel, sans submerger le service). */
+const DEPARTURES_TTL_MS = 20_000;
 const CACHE_TTL_MS = 60_000;
 const CACHE_MAX = 500;
 const PROVIDER_TIMEOUT_MS = 12_000;
@@ -70,10 +76,10 @@ class Failure extends Error {
 // ------------------------------------------------------------------ Cache mémoire (par instance)
 const cache = new Map<string, { at: number; value: unknown }>();
 
-function cached(key: string): unknown | undefined {
+function cached(key: string, ttl = CACHE_TTL_MS): unknown | undefined {
   const hit = cache.get(key);
   if (!hit) return undefined;
-  if (Date.now() - hit.at > CACHE_TTL_MS) {
+  if (Date.now() - hit.at > ttl) {
     cache.delete(key);
     return undefined;
   }
@@ -99,6 +105,13 @@ async function fetchJson(url: string, init: RequestInit, provider: string): Prom
 }
 
 async function compute(req: RouteRequest): Promise<unknown> {
+  if (req.action === "departures") {
+    // Navitia : /lines/{ligne}/stop_points/{arrêt}/departures (temps réel si le réseau le fournit).
+    const path = req.lineId ? `lines/${encodeURIComponent(req.lineId)}/stop_points/${encodeURIComponent(req.stopId)}` : `stop_points/${encodeURIComponent(req.stopId)}`;
+    const json = await fetchJson(`${PRIM_BASE}/${path}/departures?data_freshness=realtime&count=12&duration=10800`, { headers: { apiKey: PRIM_API_KEY, Accept: "application/json" } }, "prim-departures");
+    return { departures: parsePrimDepartures(json, req.direction) };
+  }
+
   if (req.action === "reverse") {
     const place = req.detail === "place";
     const params = new URLSearchParams({
@@ -114,7 +127,8 @@ async function compute(req: RouteRequest): Promise<unknown> {
   if (req.mode === "transit") {
     // Transports : uniquement si les DEUX positions sont en Île-de-France.
     if (!isInIleDeFrance(req.from) || !isInIleDeFrance(req.to)) throw new Failure(422, "transit_outside_idf");
-    const url = `${PRIM_JOURNEYS}?from=${req.from.lng};${req.from.lat}&to=${req.to.lng};${req.to.lat}&count=3`;
+    // data_freshness=realtime : heures réelles (retards, suppressions) quand le réseau les publie.
+    const url = `${PRIM_JOURNEYS}?from=${req.from.lng};${req.from.lat}&to=${req.to.lng};${req.to.lat}&count=4&data_freshness=realtime`;
     const json = await fetchJson(url, { headers: { apiKey: PRIM_API_KEY, Accept: "application/json" } }, "prim");
     const result = parsePrimJourneys(json);
     if (!result) throw new Failure(422, "route_unavailable");
@@ -180,6 +194,16 @@ Deno.serve(async (request) => {
   try {
     await checkAccess(authorization, req.access, false);
     const key = cacheKey(req);
+
+    // Prochains passages : ne comptent pas dans les 60 itinéraires / h (cache de 20 s par arrêt).
+    if (req.action === "departures") {
+      const hit = cached(key, DEPARTURES_TTL_MS);
+      if (hit !== undefined) return reply(200, { ...(hit as object), cached: true });
+      const value = await compute(req);
+      remember(key, value);
+      return reply(200, value);
+    }
+
     const hit = cached(key);
     if (hit !== undefined) return reply(200, { ...(hit as object), cached: true });
 
