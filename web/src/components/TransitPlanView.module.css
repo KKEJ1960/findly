@@ -1,57 +1,102 @@
 .plan {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
 }
 
-/* Ce qu'il faut faire maintenant. */
-.now {
+/* ------------------------------------------------------------------ « Maintenant », en grand */
+.hero {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  border-radius: 16px;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  border: 2px solid var(--line, var(--border));
+  border-radius: 20px;
   background: var(--surface-2);
 }
 
-.nowRiding {
+.heroRiding {
   border-color: var(--success);
 }
 
-.nowKicker {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 700;
+.heroEmpty {
+  border-color: #f2c94c;
 }
 
-.nowMain {
+.heroIcon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  background: var(--line, var(--surface));
+  color: #fff;
+  animation: kf-bob 1.8s ease-in-out infinite;
+}
+
+.heroEmpty .heroIcon {
+  background: #f2c94c;
+  color: var(--on-accent);
+}
+
+/* Moins de 2 min : ça presse. */
+.heroHurry {
+  animation: kf-hurry 0.9s ease-in-out infinite;
+}
+
+.heroText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.heroText strong {
   font-family: var(--font-display);
-  font-size: 24px;
+  font-size: 22px;
   font-weight: 800;
   line-height: 1.15;
-  font-variant-numeric: tabular-nums;
 }
 
-.nowMeta {
+.heroText em,
+.stationName,
+.heroText > span:last-child em {
+  font-style: normal;
+  font-weight: 800;
+}
+
+.heroText > span {
   color: var(--muted);
   font-size: 14px;
   font-weight: 600;
 }
 
-.pill {
+.heroKicker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ------------------------------------------------------------------ Pastilles de ligne */
+.badge {
   display: inline-flex;
   align-items: center;
-  min-height: 22px;
-  padding: 0 8px;
-  border-radius: 6px;
-  font-size: 12px;
+  gap: 4px;
+  min-height: 24px;
+  padding: 0 8px 0 6px;
+  border-radius: 8px;
+  font-size: 13px;
   font-weight: 800;
   white-space: nowrap;
+}
+
+.badgeBig {
+  min-height: 34px;
+  padding: 0 12px 0 9px;
+  border-radius: 10px;
+  font-size: 18px;
 }
 
 .live {
@@ -73,121 +118,263 @@
   animation: kf-blink 1.6s ease-in-out infinite;
 }
 
-@keyframes kf-blink {
-  50% {
-    opacity: 0.25;
-  }
-}
-
-/* Étapes. */
-.legs {
+/* ------------------------------------------------------------------ Le trajet, comme un plan de métro */
+.journey {
   display: flex;
   flex-direction: column;
-  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.icon {
-  display: inline-grid;
-  width: 22px;
-  place-items: center;
+.step {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 6px 0 6px 30px;
 }
 
-.walk,
-.arrival {
+/* La « voie » à gauche : pointillés pour la marche, trait épais de la ligne pour le véhicule. */
+.rail {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 11px;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 2px 4px;
+  width: 0;
+}
+
+.stepWalk .rail::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 3px dotted var(--muted);
+}
+
+.dotSmall {
+  position: relative;
+  z-index: 1;
+  width: 10px;
+  height: 10px;
+  margin-top: 14px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.stepRide .rail {
+  padding: 18px 0;
+}
+
+.dotBig {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 4px solid var(--line);
+  border-radius: 50%;
+  background: var(--bg);
+}
+
+.railFill {
+  flex: 1;
+  width: 8px;
+  margin: -2px 0;
+  background: var(--line);
+}
+
+.dotEnd {
+  width: 18px;
+  height: 18px;
+  margin-top: 10px;
+  border: 4px solid var(--accent);
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.stepIcon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--surface-2);
   color: var(--muted);
-  font-size: 14px;
+}
+
+.stepEnd .stepIcon {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.stepText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding-top: 2px;
+  color: var(--muted);
+  font-size: 13px;
   font-weight: 600;
 }
 
-.arrival strong {
+.stepText strong {
   color: var(--text);
+  font-size: 15px;
 }
 
 .ride {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: 6px;
-  padding: 10px 12px;
-  border-left: 4px solid var(--line);
-  border-radius: 12px;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  border-radius: 16px;
   background: var(--surface);
 }
 
-.rideActive {
+.stepActive .ride {
   background: var(--surface-2);
+  box-shadow: inset 0 0 0 2px var(--line);
 }
 
-.rideGone {
-  opacity: 0.5;
+.stepGone {
+  opacity: 0.45;
 }
 
-.rideHead {
+.station {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
 
-.direction {
-  font-size: 14px;
-  font-weight: 700;
+.tag {
+  padding: 3px 8px;
+  border-radius: 6px;
+  color: var(--on-accent);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
-.stops {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: 14px;
-  font-weight: 600;
+.tagOn {
+  background: var(--success);
 }
 
-.stops strong {
+.tagOff {
+  background: var(--accent);
+}
+
+.stationName {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+}
+
+.time {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
-}
-
-.between {
-  padding-left: 46px;
-  color: var(--muted);
-  font-size: 12px;
 }
 
 .late {
   color: var(--accent);
-  font-weight: 800;
+  font-size: 13px;
 }
 
-.early {
-  color: var(--success);
-  font-weight: 800;
+.vehicle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
-.nexts {
+.direction {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.direction small {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.arrow {
+  color: var(--line);
+}
+
+.stopsRow {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.stopDot {
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+}
+
+.missed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
   color: var(--muted);
   font-size: 13px;
   font-weight: 700;
 }
 
-.nextLive {
+.chip,
+.chipLive {
+  padding: 3px 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-button);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.chipLive {
+  border-color: var(--success);
   color: var(--success);
 }
 
-.disruption {
+.info p {
+  margin-top: 6px;
   padding: 8px 10px;
   border-radius: 10px;
   background: rgba(255, 90, 31, 0.12);
   color: var(--accent);
   font-size: 13px;
   font-weight: 700;
+}
+
+.infoToggle {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
 }
 
 .alternatives {
@@ -200,31 +387,17 @@
   font-weight: 700;
 }
 
-.alt {
-  padding: 3px 9px;
-  border: 1px solid var(--border);
-  border-radius: var(--r-button);
-  color: var(--text);
-}
-
 .footnote {
   color: var(--muted);
   font-size: 12px;
   font-weight: 600;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .live::before {
-    animation: none;
-  }
-}
-
-/* Pas de transport utile. */
-.nowEmpty {
-  border-color: #f2c94c;
-}
-
 .switch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   min-height: 44px;
   border: 1px solid var(--border);
   border-radius: var(--r-button);
@@ -254,4 +427,38 @@
   font-size: 13px;
   font-weight: 800;
   cursor: pointer;
+}
+
+@keyframes kf-blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@keyframes kf-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes kf-hurry {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.02);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live::before,
+  .heroIcon,
+  .heroHurry {
+    animation: none;
+  }
 }
