@@ -226,7 +226,7 @@ function Guide({ place }: { place: Place }) {
   else if (distance !== null && distance < LAST_METER_IN_M) summary = <span className={search.muted}>Tu es tout près : suis la flèche.</span>
   else if (route.outsideIdf) summary = <span className={search.muted}>Les transports sont calculés par ton appli GPS.</span>
   else if (transitMode && transit.result?.transit?.plan)
-    summary = <TransitPlanView state={transit} plan={transit.result.transit.plan} destination="au fanion" />
+    summary = <TransitPlanView state={transit} plan={transit.result.transit.plan} destination="au fanion" onWalk={() => setMode('walk')} />
   else if (route.result) {
     summary = (
       <>

@@ -396,7 +396,7 @@ function Live({ details, now }: { details: SearchDetails; now: number }) {
   } else if (route.outsideIdf) {
     summary = <span className={styles.muted}>Les transports sont calculés par ton appli GPS.</span>
   } else if (transitMode && transit.result?.transit?.plan) {
-    summary = <TransitPlanView state={transit} plan={transit.result.transit.plan} destination={`à ${name}`} />
+    summary = <TransitPlanView state={transit} plan={transit.result.transit.plan} destination={`à ${name}`} onWalk={() => setMode('walk')} />
   } else if (route.result) {
     summary = (
       <>

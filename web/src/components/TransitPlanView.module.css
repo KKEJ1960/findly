@@ -218,3 +218,40 @@
     animation: none;
   }
 }
+
+/* Pas de transport utile. */
+.nowEmpty {
+  border-color: #f2c94c;
+}
+
+.switch {
+  min-height: 44px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-button);
+  background: var(--surface-2);
+  color: var(--text);
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.hintWalk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--success);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.switchInline {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--success);
+  border-radius: var(--r-button);
+  background: transparent;
+  color: var(--success);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}

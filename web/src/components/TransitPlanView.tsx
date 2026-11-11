@@ -68,13 +68,20 @@ function StepIcon({ name }: { name: keyof typeof ICONS }) {
   )
 }
 
-type Props = { state: TransitState; plan: TransitPlan; destination: string }
+type Props = {
+  state: TransitState
+  plan: TransitPlan
+  /** « au fanion », « à Bianca » */
+  destination: string
+  /** Passer en mode « À pied » (quand c'est plus utile). */
+  onWalk?: () => void
+}
 
 /**
  * Feuille de route en transports, façon IDFM mais à la sauce Findly : prochaine
  * montée en grand (compte à rebours), étapes détaillées, retards, prochains passages.
  */
-export function TransitPlanView({ state, plan, destination }: Props) {
+export function TransitPlanView({ state, plan, destination, onWalk }: Props) {
   const now = useNow(5_000)
   const { riding, nextRide, departures } = state
   // Passage réel correspondant au trajet : le premier que je peux attraper (pas avant l'horaire
@@ -84,8 +91,44 @@ export function TransitPlanView({ state, plan, destination }: Props) {
   const nextTime = nextRide ? (live?.time ?? nextRide.departure) : null
   const nextIsLive = live ? live.realtime : !!nextRide?.realtime
 
+  const rides = plan.legs.filter((l) => l.kind === 'ride')
+  // Aucun bus ni train (souvent la nuit) : on le dit clairement et on propose la marche.
+  if (rides.length === 0 || plan.walkOnly) {
+    const walk = plan.walkDuration ?? Math.max(0, (Date.parse(plan.arrival) - Date.parse(plan.departure)) / 1000)
+    return (
+      <div className={styles.plan}>
+        <div className={`${styles.now} ${styles.nowEmpty}`}>
+          <span className={styles.nowKicker}>Transports</span>
+          <strong className={styles.nowMain}>Pas de bus ni de train utile pour l’instant</strong>
+          <span className={styles.nowMeta}>
+            À pied : environ {minutes(walk)} min{walk > 0 && ` · arrivée vers ${hhmm(new Date(now + walk * 1000).toISOString())}`}
+          </span>
+        </div>
+        {onWalk && (
+          <button type="button" className={styles.switch} onClick={onWalk}>
+            Passer en mode « À pied »
+          </button>
+        )}
+        <p className={styles.footnote}>Le trajet se recalcule tout seul : dès qu’un bus ou un train devient utile, il s’affiche ici.</p>
+      </div>
+    )
+  }
+  // Marcher irait nettement plus vite que les transports.
+  const tripSeconds = (Date.parse(plan.arrival) - now) / 1000
+  const walkFaster = plan.walkDuration != null && plan.walkDuration < tripSeconds - 5 * 60
+
   return (
     <div className={styles.plan}>
+      {walkFaster && (
+        <p className={styles.hintWalk}>
+          À pied c’est plus rapide ({minutes(plan.walkDuration!)} min).
+          {onWalk && (
+            <button type="button" className={styles.switchInline} onClick={onWalk}>
+              Y aller à pied
+            </button>
+          )}
+        </p>
+      )}
       {/* En haut : ce qu'il faut faire maintenant. */}
       {riding ? (
         <div className={`${styles.now} ${styles.nowRiding}`}>
@@ -117,7 +160,7 @@ export function TransitPlanView({ state, plan, destination }: Props) {
             return (
               <li key={i} className={styles.walk}>
                 <StepIcon name="walk" />
-                Marche {minutes(leg.duration)} min{leg.to ? ` jusqu’à ${leg.to}` : ` jusqu’${destination}`}
+                Marche {minutes(leg.duration)} min{i === plan.legs.length - 1 || !leg.to ? ` jusqu’${destination}` : ` jusqu’à ${leg.to}`}
               </li>
             )
           }

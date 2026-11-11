@@ -51,6 +51,10 @@ export type TransitPlan = {
   realtime: boolean;
   /** Autres départs possibles (trajets suivants). */
   alternatives: { departure: string; arrival: string; firstLine: string | null }[];
+  /** Aucun bus / train : le trajet proposé est entièrement à pied. */
+  walkOnly: boolean;
+  /** Durée du trajet entièrement à pied proposé par le réseau (s), s'il y en a un. */
+  walkDuration: number | null;
 };
 
 /** Prochain passage à un arrêt (temps réel si disponible). */
@@ -295,7 +299,13 @@ export function parsePrimJourneys(json: unknown): RouteResult | null {
   // deno-lint-ignore no-explicit-any
   const journeys: any[] = Array.isArray((json as any)?.journeys) ? (json as any).journeys : [];
   if (journeys.length === 0) return null;
-  const journey = journeys.find((j) => j?.type === "best") ?? journeys[0];
+  // On veut un trajet AVEC bus / train dès qu'il en existe un (même s'il part plus tard) :
+  // le trajet « le plus rapide » du réseau est parfois une longue marche.
+  // deno-lint-ignore no-explicit-any
+  const hasRide = (j: any) => Array.isArray(j?.sections) && j.sections.some((s: any) => s?.type === "public_transport");
+  const withRide = journeys.filter(hasRide);
+  const walking = journeys.filter((j) => !hasRide(j) && typeof j?.duration === "number").sort((a, b) => a.duration - b.duration)[0] ?? null;
+  const journey = withRide.find((j) => j?.type === "best") ?? withRide[0] ?? journeys.find((j) => j?.type === "best") ?? journeys[0];
   if (typeof journey?.duration !== "number") return null;
   // deno-lint-ignore no-explicit-any
   const disruptions: any[] = Array.isArray((json as any)?.disruptions) ? (json as any).disruptions : [];
@@ -357,7 +367,7 @@ export function parsePrimJourneys(json: unknown): RouteResult | null {
     }
   }
 
-  const alternatives = journeys
+  const alternatives = withRide
     .filter((j) => j !== journey && typeof j?.departure_date_time === "string")
     .map((j) => {
       // deno-lint-ignore no-explicit-any
@@ -387,6 +397,8 @@ export function parsePrimJourneys(json: unknown): RouteResult | null {
         legs,
         realtime: anyRealtime,
         alternatives,
+        walkOnly: !hasRide(journey),
+        walkDuration: walking ? walking.duration : null,
       },
     },
   };

@@ -57,6 +57,10 @@ export type TransitPlan = {
   legs: TransitLeg[]
   realtime: boolean
   alternatives: { departure: string; arrival: string; firstLine: string | null }[]
+  /** Aucun bus / train : trajet entièrement à pied (absent avant la mise à jour du serveur). */
+  walkOnly?: boolean
+  /** Durée du trajet entièrement à pied proposé par le réseau (s). */
+  walkDuration?: number | null
 }
 
 export type Departure = { time: string; baseTime: string | null; realtime: boolean; direction: string }
