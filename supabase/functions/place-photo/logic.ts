@@ -16,7 +16,8 @@ export type PhotoRequest =
   | { action: "sign-upload"; placeId: string }
   | { action: "sign-view"; placeIds: string[] }
   | { action: "usage" }
-  | { action: "delete"; publicId: string };
+  | { action: "delete"; publicId: string }
+  | { action: "save-shared"; placeId: string };
 
 /** Requête → requête validée, ou null (400). */
 export function parseRequest(body: unknown): PhotoRequest | null {
@@ -32,6 +33,8 @@ export function parseRequest(body: unknown): PhotoRequest | null {
     }
     case "usage":
       return { action: "usage" };
+    case "save-shared":
+      return typeof b.placeId === "string" && UUID.test(b.placeId) ? { action: "save-shared", placeId: b.placeId } : null;
     case "delete":
       return typeof b.publicId === "string" && PUBLIC_ID.test(b.publicId) ? { action: "delete", publicId: b.publicId } : null;
     default:
@@ -70,6 +73,22 @@ export async function signParams(params: Record<string, string | number | boolea
 export async function uploadSignature(publicId: string, apiKey: string, apiSecret: string, now = Date.now()) {
   const params = {
     allowed_formats: ALLOWED_FORMATS,
+    invalidate: "true",
+    overwrite: "true",
+    public_id: publicId,
+    timestamp: Math.floor(now / 1000),
+    type: "authenticated",
+  };
+  return { ...params, api_key: apiKey, signature: await signParams(params, apiSecret) };
+}
+
+/**
+ * Copie d'une photo vers un nouvel identifiant : Cloudinary va chercher l'original
+ * (URL de livraison signée) et l'enregistre sous `publicId`, en « authenticated ».
+ * Le paramètre `file` n'entre pas dans la signature.
+ */
+export async function copySignature(publicId: string, apiKey: string, apiSecret: string, now = Date.now()) {
+  const params = {
     invalidate: "true",
     overwrite: "true",
     public_id: publicId,

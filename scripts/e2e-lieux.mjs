@@ -197,9 +197,12 @@ await step(4, "Partage : seulement vers un ami ; le destinataire lit sans modifi
     const { data } = await A.from("places").select("name").eq("id", ctx.place.id).single();
     assert(data.name === "Le banc du parc", data.name);
   });
-  await check("4f. B ne peut pas retirer le partage (seul A le peut)", async () => {
+  await check("4f. B peut ignorer le partage reçu (la croix), A peut le repartager", async () => {
     await B.from("place_shares").delete().eq("place_id", ctx.place.id);
-    assert((await shareCount(ctx.place.id)) === 1, "partage retiré par B");
+    assert((await shareCount(ctx.place.id)) === 0, "partage toujours là après la croix de B");
+    const { error } = await A.from("place_shares").insert({ place_id: ctx.place.id, shared_with: ids.B });
+    assert(!error, describeError(error));
+    assert((await shareCount(ctx.place.id)) === 1, "repartage impossible");
   });
   await check("4g. C ne voit toujours rien", async () => assert(!(await visible(C, ctx.place.id)), "visible"));
 });

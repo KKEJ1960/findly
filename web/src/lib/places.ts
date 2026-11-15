@@ -1,7 +1,8 @@
 // « Mes lieux » : constantes et accès aux données (RLS : je ne lis que mes lieux
 // et ceux qu'un ami m'a partagés ; je ne modifie que les miens).
 import { cachedQuery, invalidateQueries } from './queryCache'
-import { unwrap } from './api'
+import { FunctionsHttpError, type PostgrestError } from '@supabase/supabase-js'
+import { ApiError, unwrap } from './api'
 import type { PlaceIconName, PlaceInsert, PlaceRow, PlaceUpdate, ProfileRow } from './database.types'
 import { supabase } from './supabase'
 
@@ -239,12 +240,25 @@ export async function dismissSharedPlace(placeId: string, userId: string): Promi
 }
 
 /**
- * « Enregistrer dans mon carnet » : la base crée une copie qui m'appartient (sans la photo)
+ * « Enregistrer dans mon carnet » : la base crée une copie qui m'appartient (la photo est copiée par le serveur)
  * et retire le partage, en une fois. Renvoie l'id de ma copie.
  * Une seconde fois : erreur place_not_found (déjà enregistré).
  */
 export async function saveSharedPlace(placeId: string): Promise<string> {
   try {
+    // Avec la photo de l'ami : le serveur copie la photo dans mon carnet.
+    const { data, error } = await supabase.functions.invoke<{ placeId: string; photo: boolean }>('place-photo', {
+      body: { action: 'save-shared', placeId },
+    })
+    if (!error && data?.placeId) return data.placeId
+    if (error instanceof FunctionsHttpError && error.context.status === 400) {
+      const body = (await error.context.json().catch(() => ({}))) as { error?: string; details?: string | null }
+      // Erreur métier (déjà enregistré, carnet plein…) : même forme qu'une erreur de la base.
+      if (body.error && body.error !== 'invalid_request') {
+        throw new ApiError({ message: body.error, details: body.details ?? '', hint: '', code: 'P0001' } as PostgrestError)
+      }
+    }
+    // Service photo indisponible ou pas encore à jour : enregistrement sans la photo.
     return unwrap(await supabase.rpc('save_shared_place', { p_place_id: placeId }))
   } finally {
     placesChanged()

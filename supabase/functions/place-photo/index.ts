@@ -23,7 +23,7 @@
 // =============================================================================
 
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { MAX_BYTES, parseRequest, photoPublicId, signParams, uploadSignature, viewUrls } from "./logic.ts";
+import { copySignature, MAX_BYTES, parseRequest, photoPublicId, signedDeliveryUrl, signParams, uploadSignature, viewUrls } from "./logic.ts";
 
 function requireEnv(name: string): string {
   const value = Deno.env.get(name)?.trim();
@@ -141,6 +141,51 @@ async function destroy(publicId: string) {
   return { result: json.result ?? "unknown" }; // « ok » ou « not found »
 }
 
+/**
+ * « Enregistrer dans mon carnet » AVEC la photo : la base crée ma copie du lieu
+ * (et retire le partage), puis la photo de l'ami est copiée dans MON dossier
+ * Cloudinary. Ma copie est indépendante : si l'ami change ou supprime sa photo,
+ * je garde la mienne. Si la copie de la photo échoue, le lieu est quand même enregistré.
+ */
+async function saveShared(authorization: string, placeId: string) {
+  const client = userClient(authorization);
+  // Avant l'enregistrement : le partage existe encore, la photo m'est donc visible.
+  const { data: visible } = await client.rpc("place_photos_visible", { p_place_ids: [placeId] });
+  const sourcePhoto = ((visible ?? []) as { photo_public_id: string }[])[0]?.photo_public_id ?? null;
+
+  const { data: newId, error } = await client.rpc("save_shared_place", { p_place_id: placeId });
+  if (error) {
+    // Erreur métier (déjà enregistré, 200 lieux…) : renvoyée telle quelle à l'appli.
+    return { status: 400, body: { error: error.message, details: error.details ?? null } };
+  }
+  if (!sourcePhoto) return { status: 200, body: { placeId: newId, photo: false } };
+
+  try {
+    const { data: me } = await client.auth.getUser();
+    if (!me.user) throw new Error("utilisateur introuvable");
+    const target = photoPublicId(me.user.id, String(newId));
+    const params = await copySignature(target, API_KEY, API_SECRET);
+    const body = new URLSearchParams(Object.fromEntries(Object.entries(params).map(([k, v]) => [k, String(v)])));
+    body.set("file", await signedDeliveryUrl(CLOUD_NAME, sourcePhoto, "", API_SECRET));
+    const response = await fetch(`${API_BASE}/image/upload`, { method: "POST", body, signal: AbortSignal.timeout(25_000) });
+    if (!response.ok) {
+      console.error(`[place-photo] Cloudinary (copie) a répondu ${response.status}`);
+      await response.body?.cancel();
+      return { status: 200, body: { placeId: newId, photo: false } };
+    }
+    await response.body?.cancel();
+    const { error: updateError } = await client.from("places").update({ photo_public_id: target }).eq("id", newId);
+    if (updateError) {
+      console.error(`[place-photo] copie : association refusée (${updateError.code ?? "?"})`);
+      return { status: 200, body: { placeId: newId, photo: false } };
+    }
+    return { status: 200, body: { placeId: newId, photo: true } };
+  } catch (err) {
+    console.error(`[place-photo] copie de la photo impossible : ${err instanceof Error ? err.name : "inconnue"}`);
+    return { status: 200, body: { placeId: newId, photo: false } };
+  }
+}
+
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (request.method !== "POST") return reply(405, { error: "method_not_allowed" });
@@ -164,6 +209,10 @@ Deno.serve(async (request) => {
     if (!authorization?.startsWith("Bearer ")) return reply(401, { error: "not_authenticated" });
     if (req.action === "sign-upload") return reply(200, await signUpload(authorization, req.placeId));
     if (req.action === "sign-view") return reply(200, await signView(authorization, req.placeIds));
+    if (req.action === "save-shared") {
+      const result = await saveShared(authorization, req.placeId);
+      return reply(result.status, result.body);
+    }
     return reply(200, await usage(authorization));
   } catch (err) {
     if (err instanceof Failure) return reply(err.status, { error: err.code });
