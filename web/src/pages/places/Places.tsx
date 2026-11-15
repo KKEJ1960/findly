@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useId, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Avatar } from '../../components/Avatar'
 import { BadgeWatcher } from '../../components/Badges'
+import { DismissShared } from '../../components/DismissShared'
 import { Fanion } from '../../components/Fanion'
 import { Skeleton } from '../../components/Skeleton'
 import { StampCard } from '../../components/StampCard'
@@ -14,7 +15,7 @@ import { markSharedSeen, seenShared } from '../../lib/fun'
 import { canDownload, needsSync, syncOfflineMap } from '../../lib/offlineMap'
 import { useBadges } from '../../hooks/useBadges'
 import { firstName } from '../../lib/people'
-import { listSharedWithMe, PLACES_LIMIT, saveSharedPlace, visitsLabel, type SharedPlace } from '../../lib/places'
+import { dismissSharedPlace, listSharedWithMe, PLACES_LIMIT, saveSharedPlace, visitsLabel, type SharedPlace } from '../../lib/places'
 import { useSession } from '../../session/useSession'
 import ui from '../ui.module.css'
 import styles from './places.module.css'
@@ -258,6 +259,15 @@ export default function Places() {
               <ul className={styles.stamps} style={{ marginTop: 12 }}>
                 {shared.map((item) => (
                   <li key={item.place.id} className={styles.sharedItem}>
+                    <DismissShared
+                      placeName={item.place.name}
+                      owner={item.owner ? firstName(item.owner.display_name) : null}
+                      onDismiss={async () => {
+                        if (!userId) return
+                        await dismissSharedPlace(item.place.id, userId)
+                        setShared((list) => (list ?? []).filter((s) => s.place.id !== item.place.id))
+                      }}
+                    />
                     <StampCard
                       place={item.place}
                       thumbnail={photos[item.place.id]?.thumb}

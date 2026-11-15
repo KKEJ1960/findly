@@ -1,0 +1,71 @@
+.cross {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--text);
+  cursor: pointer;
+  transition: transform 0.18s cubic-bezier(0.3, 1.5, 0.6, 1);
+}
+
+.cross:active {
+  transform: scale(0.88) rotate(90deg);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cross:hover {
+    transform: rotate(90deg);
+  }
+}
+
+/* Pastille posée sur le coin du tampon, comme une gommette (à gauche : le ruban « Nouveau ! » est à droite). */
+.card {
+  position: absolute;
+  top: -8px;
+  left: -8px;
+  z-index: 2;
+  width: 32px;
+  height: 32px;
+  border: 3px solid var(--bg);
+  background: var(--surface-2);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+}
+
+/* Sur la photo de la fiche : en miroir du bouton retour. */
+.hero {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 12px);
+  right: var(--gutter);
+  width: var(--tap);
+  height: var(--tap);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 6px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.text span {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cross {
+    transition: none;
+  }
+}

@@ -621,6 +621,7 @@
 
 /* Carnet : lieu partagé avec moi, avec ses actions dessous. */
 .sharedItem {
+  position: relative;
   display: flex;
   flex-direction: column;
 }

@@ -227,6 +227,17 @@ export async function unsharePlace(placeId: string, friendId: string): Promise<v
   }
 }
 
+/** La croix : je ne veux ni y aller ni l'enregistrer. Le partage disparaît (personne n'est prévenu). */
+export async function dismissSharedPlace(placeId: string, userId: string): Promise<void> {
+  try {
+    const removed = unwrap(await supabase.from('place_shares').delete().eq('place_id', placeId).eq('shared_with', userId).select('place_id'))
+    // Rien de supprimé : refusé par la base (droit absent) ; on ne fait pas semblant.
+    if (removed.length === 0) throw new Error('dismiss_refused')
+  } finally {
+    placesChanged()
+  }
+}
+
 /**
  * « Enregistrer dans mon carnet » : la base crée une copie qui m'appartient (sans la photo)
  * et retire le partage, en une fois. Renvoie l'id de ma copie.

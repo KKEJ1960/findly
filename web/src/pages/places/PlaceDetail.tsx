@@ -5,6 +5,7 @@ import { Fanion } from '../../components/Fanion'
 import { ChevronLeftIcon } from '../../components/icons'
 import { PageSkeleton } from '../../components/PageSkeleton'
 import { ReportForm } from '../../components/ReportForm'
+import { DismissShared } from '../../components/DismissShared'
 import { PlaceEvents } from '../../components/PlaceEvents'
 import { SharePlaceSheet } from '../../components/SharePlaceSheet'
 import { Sheet } from '../../components/Sheet'
@@ -17,6 +18,7 @@ import { distanceMeters, formatDistance } from '../../lib/geo'
 import { firstName } from '../../lib/people'
 import {
   deletePlace,
+  dismissSharedPlace,
   discoveredOn,
   getPlace,
   getPlaceOwner,
@@ -120,6 +122,17 @@ function Detail({ place }: { place: Place }) {
         <button type="button" className={`${search.roundButton} ${styles.heroBack}`} onClick={back} aria-label="Retour">
           <ChevronLeftIcon />
         </button>
+        {!mine && session.user && (
+          <DismissShared
+            variant="hero"
+            placeName={place.name}
+            owner={owner ? firstName(owner.display_name) : null}
+            onDismiss={async () => {
+              await dismissSharedPlace(place.id, session.user!.id)
+              navigate('/lieux', { replace: true })
+            }}
+          />
+        )}
       </div>
 
       <div className={styles.body}>
