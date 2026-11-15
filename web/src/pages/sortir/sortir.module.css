@@ -1,0 +1,376 @@
+/* ------------------------------------------------------------------ Liste « Sortir » */
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  max-width: var(--max-width);
+  margin: 0 auto;
+  padding: 0 var(--gutter) calc(env(safe-area-inset-bottom) + 32px);
+}
+
+.intro {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.segmented {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--r-button);
+  background: var(--surface);
+}
+
+.segmented button,
+.radius button {
+  min-height: 38px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--r-button);
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.segmented button[aria-checked='true'],
+.radius button[aria-checked='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.chips {
+  display: flex;
+  gap: 8px;
+  margin: 0 calc(var(--gutter) * -1);
+  padding: 2px var(--gutter);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.chips::-webkit-scrollbar {
+  display: none;
+}
+
+.chips button {
+  flex: none;
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-button);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.chips button[aria-checked='true'] {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--on-accent);
+}
+
+.radius {
+  display: flex;
+  gap: 4px;
+  align-self: flex-start;
+  padding: 3px;
+  border-radius: var(--r-button);
+  background: var(--surface);
+}
+
+.radius button {
+  min-height: 32px;
+  padding: 0 12px;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 32px 12px;
+  color: var(--muted);
+  font-weight: 600;
+  text-align: center;
+}
+
+.emptyEmoji {
+  font-size: 56px;
+}
+
+.invites {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.invite {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 2px solid var(--accent);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.invite > span:last-child {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.invite strong {
+  color: var(--text);
+  font-size: 15px;
+}
+
+.inviteEmoji {
+  font-size: 30px;
+}
+
+/* ------------------------------------------------------------------ Fiche d'une sortie */
+.detail {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  padding-bottom: calc(env(safe-area-inset-bottom) + 24px);
+}
+
+.hero {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: min(40dvh, 340px);
+  overflow: hidden;
+  background: var(--surface-2);
+}
+
+.hero[data-cat='music'],
+.hero[data-cat='party'] {
+  background: #4a2a6b;
+}
+.hero[data-cat='food'],
+.hero[data-cat='market'] {
+  background: #6b4a2b;
+}
+.hero[data-cat='sport'],
+.hero[data-cat='nature'] {
+  background: #1f5a48;
+}
+.hero[data-cat='culture'],
+.hero[data-cat='family'] {
+  background: #2b4a6b;
+}
+
+.hero img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.heroEmoji {
+  font-size: 110px;
+  animation: kf-bob 2.4s ease-in-out infinite;
+}
+
+.heroBack {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 12px);
+  left: var(--gutter);
+}
+
+.body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: var(--max-width);
+  margin: -22px auto 0;
+  padding: 22px var(--gutter) 0;
+  border-radius: var(--r-card) var(--r-card) 0 0;
+  background: var(--bg);
+}
+
+.when {
+  color: var(--accent);
+  font-weight: 800;
+}
+
+.live {
+  color: var(--success);
+}
+
+.title {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.fact {
+  padding: 4px 10px;
+  border-radius: var(--r-button);
+  background: var(--surface-2);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.factFree {
+  background: var(--success);
+  color: var(--on-accent);
+}
+
+.factAccent {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.factWarn {
+  background: rgba(255, 77, 106, 0.18);
+  color: var(--danger);
+}
+
+.place {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-weight: 600;
+}
+
+.place span {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.price {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.summary {
+  line-height: 1.5;
+}
+
+.goBig {
+  min-height: 60px;
+  font-family: var(--font-display);
+  font-size: 20px;
+}
+
+.invitation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 14px;
+  border: 2px solid var(--accent);
+  border-radius: var(--r-card);
+  background: var(--surface);
+}
+
+.invitation p {
+  flex: 1;
+  min-width: 160px;
+  font-weight: 700;
+}
+
+.invitationActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: 100%;
+}
+
+.going {
+  padding: 10px 14px;
+  border-radius: var(--r-card);
+  background: rgba(62, 224, 176, 0.14);
+  color: var(--success);
+  font-weight: 800;
+}
+
+.crew h2 {
+  margin-bottom: 8px;
+  font-family: var(--font-display);
+  font-size: 18px;
+}
+
+.crew ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.crew li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.crewName {
+  flex: 1;
+  font-weight: 700;
+}
+
+.crewStatus {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.crewStatus[data-status='going'] {
+  color: var(--success);
+}
+
+.more {
+  color: var(--accent);
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.credits {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+@keyframes kf-bob {
+  50% {
+    transform: translateY(-6px) rotate(-3deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .heroEmoji {
+    animation: none;
+  }
+}

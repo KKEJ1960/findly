@@ -44,6 +44,8 @@ const badges = entry(() => import('./pages/places/BadgesPage'))
 const friendSettings = entry(() => import('./pages/FriendSettings'))
 const profileAvatar = entry(() => import('./pages/ProfileAvatar'))
 const credits = entry(() => import('./pages/Credits'))
+const sortir = entry(() => import('./pages/sortir/Sortir'))
+const eventDetail = entry(() => import('./pages/sortir/EventDetail'))
 
 export const PlacesPage = () => <Deferred page={places} />
 export const PlaceDetailPage = () => <Deferred page={placeDetail} />
@@ -54,3 +56,5 @@ export const BadgesPage = () => <Deferred page={badges} />
 export const FriendSettingsPage = () => <Deferred page={friendSettings} />
 export const ProfileAvatarPage = () => <Deferred page={profileAvatar} />
 export const CreditsPage = () => <Deferred page={credits} />
+export const SortirPage = () => <Deferred page={sortir} />
+export const EventDetailPage = () => <Deferred page={eventDetail} />

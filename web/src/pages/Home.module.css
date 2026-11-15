@@ -110,6 +110,45 @@
   font-weight: 700;
 }
 
+.outing {
+  border-color: var(--accent);
+}
+
+.outingEmoji {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: var(--accent);
+  font-size: 26px;
+  animation: kf-wiggle 3s ease-in-out infinite;
+}
+
+@keyframes kf-wiggle {
+  0%,
+  80%,
+  100% {
+    transform: rotate(0);
+  }
+  85% {
+    transform: rotate(-10deg);
+  }
+  90% {
+    transform: rotate(8deg);
+  }
+  95% {
+    transform: rotate(-4deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .outingEmoji {
+    animation: none;
+  }
+}
+
 @media (hover: hover) and (pointer: fine) {
   .plant:hover {
     background: var(--surface-2);

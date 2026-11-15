@@ -84,7 +84,7 @@ async function getNames(ids: string[]): Promise<Map<string, string>> {
 async function getSettings(ids: string[]): Promise<Map<string, RecipientSettings>> {
   const { data, error } = await supabase
     .from("user_settings")
-    .select("user_id, notify_friend_requests, notify_searches, notify_accepted")
+    .select("user_id, notify_friend_requests, notify_searches, notify_accepted, notify_events")
     .in("user_id", ids);
   if (error) throw error;
   return new Map((data ?? []).map((s) => [s.user_id as string, s as RecipientSettings]));
@@ -148,7 +148,7 @@ Deno.serve(async (req) => {
   } catch {
     return new Response("Bad Request", { status: 400 });
   }
-  if (!["search_sessions", "friendships", "place_shares", "test"].includes(payload.table)) {
+  if (!["search_sessions", "friendships", "place_shares", "event_invites", "event_matches", "test"].includes(payload.table)) {
     return Response.json({ messages: 0, delivered: 0 });
   }
 

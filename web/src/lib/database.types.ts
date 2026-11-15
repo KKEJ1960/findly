@@ -86,6 +86,8 @@ export type UserSettingsRow = {
   notify_friend_requests: boolean
   notify_searches: boolean
   notify_accepted: boolean
+  /** Événements près de mes lieux (migration 22 ; absent avant). */
+  notify_events?: boolean
   show_found_count: boolean
   updated_at: string
 }
@@ -137,10 +139,54 @@ export type PlaceRow = {
   visits_count: number
   created_at: string
   last_visited_at: string | null
+  /** Me prévenir des événements à ce lieu (migration 22 ; lu à part). */
+  notify_events?: boolean
 }
 
 export type PlaceInsert = Pick<PlaceRow, 'name' | 'icon' | 'color' | 'lat' | 'lng'> & { note?: string; accuracy_m?: number | null }
-export type PlaceUpdate = Partial<Pick<PlaceRow, 'name' | 'note' | 'icon' | 'color' | 'lat' | 'lng' | 'accuracy_m' | 'photo_public_id'>>
+export type PlaceUpdate = Partial<Pick<PlaceRow, 'name' | 'note' | 'icon' | 'color' | 'lat' | 'lng' | 'accuracy_m' | 'photo_public_id' | 'notify_events'>>
+
+// -----------------------------------------------------------------------------
+// « Sortir » (migration 22)
+// -----------------------------------------------------------------------------
+export type EventCategory = 'music' | 'food' | 'market' | 'culture' | 'sport' | 'family' | 'party' | 'nature' | 'other'
+
+export type EventRow = {
+  id: string
+  source: 'openagenda' | 'datatourisme' | 'pro'
+  title: string
+  summary: string
+  category: EventCategory
+  starts_at: string
+  ends_at: string
+  lat: number
+  lng: number
+  venue: string
+  address: string
+  city: string
+  image_url: string | null
+  image_credits: string | null
+  link: string | null
+  is_free: boolean | null
+  price_text: string | null
+  licensor: string | null
+  licensor_url: string | null
+  source_updated_at: string | null
+  /** 1 prévu, 2 reporté, 4 repoussé, 5 complet, 6 annulé. */
+  status: number
+}
+
+export type EventNearRow = EventRow & { distance_m: number }
+
+export type EventInviteRow = {
+  id: string
+  event_id: string
+  from_id: string
+  to_id: string
+  status: 'pending' | 'going' | 'declined'
+  created_at: string
+  responded_at: string | null
+}
 
 export type PlaceShareRow = { place_id: string; shared_with: string; created_at: string }
 
@@ -238,6 +284,18 @@ export type Database = {
         Update: never
         Relationships: []
       }
+      events: {
+        Row: EventRow
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+      event_invites: {
+        Row: EventInviteRow
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       blocks: {
         Row: { blocker_id: string; blocked_id: string; created_at: string }
         Insert: never
@@ -326,6 +384,26 @@ export type Database = {
       send_test_notification: {
         Args: never
         Returns: undefined
+      }
+      events_near: {
+        Args: {
+          p_lat: number
+          p_lng: number
+          p_radius_m?: number
+          p_from?: string
+          p_to?: string
+          p_category?: EventCategory | null
+          p_limit?: number
+        }
+        Returns: EventNearRow[]
+      }
+      invite_to_event: {
+        Args: { p_event_id: string; p_friend_ids: string[] }
+        Returns: number
+      }
+      respond_event_invite: {
+        Args: { p_invite_id: string; p_going: boolean }
+        Returns: EventInviteRow
       }
       /** Réservée à l'Edge Function « route » (participant d’une session active, 60 calculs / h). */
       route_access: {

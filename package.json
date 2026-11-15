@@ -10,7 +10,8 @@
     "prepare": "husky",
     "test:lieux": "node scripts/e2e-lieux.mjs",
     "admin:secrets": "node scripts/admin-secrets.mjs",
-    "test:admin": "node scripts/e2e-admin.mjs"
+    "test:admin": "node scripts/e2e-admin.mjs",
+    "test:events": "node scripts/e2e-events.mjs"
   },
   "devDependencies": {
     "@supabase/supabase-js": "^2.118.0",
@@ -18,6 +19,7 @@
     "dotenv": "^18.0.9",
     "husky": "^9.1.7",
     "sharp": "^0.35.5",
+    "supabase": "^3.1.0",
     "ws": "^8.22.0"
   }
 }

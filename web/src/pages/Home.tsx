@@ -10,6 +10,7 @@ import { Illustration } from '../components/Illustration'
 import { RequestsBanner } from '../components/RequestsBanner'
 import { Skeleton } from '../components/Skeleton'
 import { useHomeData } from '../hooks/useHomeData'
+import { useTonightCount } from '../hooks/useTonightCount'
 import type { Friend } from '../lib/api'
 import { hasChosenName } from '../lib/people'
 import { useSession } from '../session/useSession'
@@ -20,6 +21,7 @@ export default function Home() {
   const { friends, requestCount, openSearch, error } = useHomeData(session.user?.id ?? null)
   const [sheetOpen, setSheetOpen] = useState(false)
   const [confirmFriend, setConfirmFriend] = useState<Friend | null>(null)
+  const tonight = useTonightCount(session.status === 'ready')
 
   const openPicker = (friend: Friend | null) => {
     setConfirmFriend(friend)
@@ -64,6 +66,23 @@ export default function Home() {
           ) : (
             <FindCTA openSearch={openSearch} hasFriends={friends.length > 0} onStart={() => openPicker(null)} />
           )}
+
+          <Link to="/sortir" className={`${styles.plant} ${styles.outing}`}>
+            <span className={styles.outingEmoji} aria-hidden="true">
+              🎉
+            </span>
+            <span className={styles.plantText}>
+              <span className={styles.plantTitle}>Sortir</span>
+              <span className={styles.plantSub}>
+                {tonight !== null && tonight > 0
+                  ? `${tonight >= 100 ? '100+' : tonight} sortie${tonight > 1 ? 's' : ''} aujourd’hui près de toi`
+                  : 'Concerts, marchés, expos… autour de toi'}
+              </span>
+            </span>
+            <span className={styles.plantArrow} aria-hidden="true">
+              ›
+            </span>
+          </Link>
 
           <Link to="/lieux/planter" className={styles.plant}>
             <Fanion icon="flag" color="#3EE0B0" size={30} />

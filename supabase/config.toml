@@ -219,7 +219,7 @@ web3 = 30
 
 [auth.email]
 # Allow/disallow new user signups via email to your project.
-enable_signup = true
+enabled = true
 # If enabled, a user will be required to confirm any email change on both the old, and new email
 # addresses. If disabled, only the new email is required to confirm.
 double_confirm_changes = true
@@ -257,7 +257,7 @@ otp_expiry = 3600
 
 [auth.sms]
 # Allow/disallow new user signups via SMS to your project.
-enable_signup = false
+enabled = false
 # If enabled, users need to confirm their phone number before signing in.
 enable_confirmations = false
 # Template for sending OTP to users
@@ -425,6 +425,10 @@ verify_jwt = true
 # Photos des lieux (Cloudinary) : le jeton de l'utilisateur est vérifié DANS la fonction,
 # car l'action « delete » vient de la base (pg_net, en-tête x-webhook-secret).
 [functions.place-photo]
+verify_jwt = false
+
+# Événements « Sortir » : appelée uniquement par la base (pg_net, en-tête x-webhook-secret).
+[functions.events-sync]
 verify_jwt = false
 
 # Administration : la session de l'administrateur est vérifiée DANS la fonction

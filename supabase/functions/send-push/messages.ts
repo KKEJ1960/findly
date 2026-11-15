@@ -37,14 +37,37 @@ export interface PlaceShare {
   place_name: string;
 }
 
+/** Invitation « Viens avec moi » (private.enqueue_event_invite_push). */
+export interface EventInvite {
+  id: string;
+  event_id: string;
+  from_id: string;
+  to_id: string;
+  status: "pending" | "going" | "declined";
+  title: string;
+  starts_at: string;
+}
+
+/** Événement près d'un de mes fanions (private.notify_place_events). */
+export interface EventMatch {
+  user_id: string;
+  event_id: string;
+  place_id: string;
+  place_name: string;
+  title: string;
+  starts_at: string;
+}
+
 export type WebhookPayload =
   | { type: "INSERT"; table: "place_shares"; record: PlaceShare; old_record: null }
+  | { type: "INSERT" | "UPDATE"; table: "event_invites"; record: EventInvite; old_record: null }
+  | { type: "INSERT"; table: "event_matches"; record: EventMatch; old_record: null }
   | { type: "INSERT" | "UPDATE"; table: "search_sessions"; record: SearchSession; old_record: SearchSession | null }
   | { type: "INSERT" | "UPDATE"; table: "friendships"; record: Friendship; old_record: Friendship | null }
   | { type: "TEST"; table: "test"; record: { user_id: string }; old_record: null };
 
 /** Réglage qui autorise (ou non) une notification ; `always` : garde-fou, toujours envoyée. */
-export type NotifySetting = "notify_friend_requests" | "notify_searches" | "notify_accepted" | "always";
+export type NotifySetting = "notify_friend_requests" | "notify_searches" | "notify_accepted" | "notify_events" | "always";
 
 export type RecipientSettings = Partial<Record<Exclude<NotifySetting, "always">, boolean>>;
 
@@ -71,6 +94,8 @@ export function firstName(displayName: string | undefined, fallback: string): st
 export function peopleInvolved(payload: WebhookPayload): string[] {
   if (payload.table === "test") return [payload.record.user_id];
   if (payload.table === "place_shares") return [payload.record.owner_id, payload.record.shared_with];
+  if (payload.table === "event_invites") return [payload.record.from_id, payload.record.to_id];
+  if (payload.table === "event_matches") return [payload.record.user_id];
   return payload.table === "search_sessions"
     ? [payload.record.requester_id, payload.record.target_id]
     : [payload.record.requester_id, payload.record.addressee_id];
@@ -312,6 +337,55 @@ function friendshipMessages(
   return [];
 }
 
+/** « ce soir 20:30 », « demain 14:00 », « samedi 10:00 » (heure de Paris). */
+export function whenText(iso: string, now = new Date()): string {
+  const date = new Date(iso);
+  const tz = "Europe/Paris";
+  const day = (d: Date) => d.toLocaleDateString("fr-FR", { timeZone: tz });
+  const time = date.toLocaleTimeString("fr-FR", { timeZone: tz, hour: "2-digit", minute: "2-digit" });
+  if (day(date) === day(now)) {
+    const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", hourCycle: "h23" }).format(date));
+    return `${hour >= 18 ? "ce soir" : "aujourd'hui"} ${time}`;
+  }
+  if (day(date) === day(new Date(now.getTime() + 86_400_000))) return `demain ${time}`;
+  return `${date.toLocaleDateString("fr-FR", { timeZone: tz, weekday: "long", day: "numeric", month: "short" })} ${time}`;
+}
+
+function eventInviteMessages(type: "INSERT" | "UPDATE", invite: EventInvite, names: Map<string, string>): PushMessage[] {
+  const from = firstName(names.get(invite.from_id), "Un pote");
+  const to = firstName(names.get(invite.to_id), "Ton pote");
+  const data = { type: "event_invite", eventId: invite.event_id, inviteId: invite.id };
+  if (type === "INSERT") {
+    return [{
+      recipientId: invite.to_id,
+      setting: "notify_friend_requests",
+      title: `${from} te propose une sortie`,
+      body: `${invite.title} · ${whenText(invite.starts_at)}. Tu viens ?`,
+      tag: `event-invite-${invite.id}`,
+      url: `/sortir/${invite.event_id}?invitation=${invite.id}`,
+      ttl: 24 * 60 * 60,
+      urgency: "normal",
+      actions: [{ action: "open", title: "Voir" }],
+      data,
+    }];
+  }
+  if (invite.status === "going") {
+    return [{
+      recipientId: invite.from_id,
+      setting: "notify_accepted",
+      title: `${to} vient avec toi !`,
+      body: `${invite.title} · ${whenText(invite.starts_at)}`,
+      tag: `event-invite-${invite.id}`,
+      url: `/sortir/${invite.event_id}`,
+      ttl: 24 * 60 * 60,
+      urgency: "normal",
+      data,
+    }];
+  }
+  // Un refus ne dérange personne.
+  return [];
+}
+
 /** Messages à envoyer pour un événement de la base (avant filtrage par les réglages). */
 export function buildMessages(payload: WebhookPayload, names: Map<string, string>): PushMessage[] {
   if (payload.table === "test") {
@@ -340,6 +414,21 @@ export function buildMessages(payload: WebhookPayload, names: Map<string, string
       ttl: 24 * 60 * 60,
       urgency: "normal",
       data: { type: "place_share", placeId: share.place_id },
+    }];
+  }
+  if (payload.table === "event_invites") return eventInviteMessages(payload.type, payload.record, names);
+  if (payload.table === "event_matches") {
+    const m = payload.record;
+    return [{
+      recipientId: m.user_id,
+      setting: "notify_events",
+      title: `Ça bouge à ${m.place_name}`,
+      body: `${m.title} · ${whenText(m.starts_at)}`,
+      tag: `event-${m.event_id}`,
+      url: `/sortir/${m.event_id}`,
+      ttl: 12 * 60 * 60,
+      urgency: "low",
+      data: { type: "event_match", eventId: m.event_id, placeId: m.place_id },
     }];
   }
   return payload.table === "search_sessions"

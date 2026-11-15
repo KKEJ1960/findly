@@ -299,6 +299,14 @@ export default function Settings() {
             checked={settings.notify_accepted}
             onChange={(v) => void update({ notify_accepted: v })}
           />
+          {settings.notify_events !== undefined && (
+            <Switch
+              label="Sorties près de mes lieux"
+              hint="Un concert, un marché… à côté d’un de tes fanions : au plus 3 par jour, jamais la nuit"
+              checked={settings.notify_events}
+              onChange={(v) => void update({ notify_events: v })}
+            />
+          )}
         </Section>
 
         <MyPlacesSection userId={session.user?.id ?? null} />

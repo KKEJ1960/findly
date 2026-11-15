@@ -5,6 +5,7 @@ import { Fanion } from '../../components/Fanion'
 import { ChevronLeftIcon } from '../../components/icons'
 import { PageSkeleton } from '../../components/PageSkeleton'
 import { ReportForm } from '../../components/ReportForm'
+import { PlaceEvents } from '../../components/PlaceEvents'
 import { SharePlaceSheet } from '../../components/SharePlaceSheet'
 import { Sheet } from '../../components/Sheet'
 import { usePlacePhotos } from '../../hooks/usePlacePhotos'
@@ -175,6 +176,8 @@ function Detail({ place }: { place: Place }) {
             {error}
           </p>
         )}
+
+        <PlaceEvents place={place} mine={mine} />
       </div>
 
       <BadgeWatcher userId={session.user?.id ?? null} />
