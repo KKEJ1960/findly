@@ -178,6 +178,9 @@ export type EventRow = {
 
 export type EventNearRow = EventRow & { distance_m: number }
 
+/** Événement à côté d'un de mes fanions (le plus proche). */
+export type EventAtPlaceRow = EventRow & { place_id: string; place_name: string; place_icon: PlaceIconName; place_color: string; distance_m: number }
+
 export type EventInviteRow = {
   id: string
   event_id: string
@@ -396,6 +399,10 @@ export type Database = {
           p_limit?: number
         }
         Returns: EventNearRow[]
+      }
+      events_at_my_places: {
+        Args: { p_from?: string; p_to?: string; p_radius_m?: number; p_limit?: number }
+        Returns: EventAtPlaceRow[]
       }
       invite_to_event: {
         Args: { p_event_id: string; p_friend_ids: string[] }

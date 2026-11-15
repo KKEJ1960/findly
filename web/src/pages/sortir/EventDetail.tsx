@@ -2,9 +2,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Avatar } from '../../components/Avatar'
 import { EventInviteSheet } from '../../components/EventInviteSheet'
-import { ChevronLeftIcon } from '../../components/icons'
+import { Fanion } from '../../components/Fanion'
+import { ChevronLeftIcon, PinIcon } from '../../components/icons'
 import { PageSkeleton } from '../../components/PageSkeleton'
+import { Poster } from '../../components/Poster'
 import { useMyFriends } from '../../hooks/useMyFriends'
+import { useMyPlaces } from '../../hooks/useMyPlaces'
 import { useNow } from '../../hooks/useNow'
 import { usePosition } from '../../hooks/usePosition'
 import { ApiError } from '../../lib/api'
@@ -12,12 +15,14 @@ import type { PlaceIconName } from '../../lib/database.types'
 import {
   attribution,
   categoryOf,
+  dateParts,
+  dayOf,
   getEvent,
   isCancelled,
   listEventInvites,
   respondEventInvite,
   statusNote,
-  whenLabel,
+  timeOf,
   type EventCategory,
   type EventInviteRow,
   type EventRow,
@@ -60,27 +65,57 @@ const ICONS: Record<EventCategory, PlaceIconName> = {
   other: 'flag',
 }
 
-const STATUS_LABEL: Record<EventInviteRow['status'], string> = { pending: '⏳ pas encore répondu', going: '✅ vient', declined: '— pas dispo' }
+const STATUS_LABEL: Record<EventInviteRow['status'], string> = { pending: 'Pas encore répondu', going: 'Vient !', declined: 'Pas dispo' }
+
+function ClockIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </svg>
+  )
+}
+
+function TicketIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z" />
+      <path d="M14 6v12" strokeDasharray="2 2.5" />
+    </svg>
+  )
+}
 
 function Detail({ event }: { event: EventRow }) {
   const session = useSession()
   const userId = session.user?.id ?? null
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
-  const now = new Date(useNow(60_000))
+  const minute = useNow(60_000)
+  const now = useMemo(() => new Date(minute), [minute])
   const { fix } = usePosition(true)
   const { friends } = useMyFriends(userId)
+  const { places } = useMyPlaces(userId)
   const [invites, setInvites] = useState<EventInviteRow[]>([])
   const [inviteOpen, setInviteOpen] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [imageFailed, setImageFailed] = useState(false)
 
   const category = categoryOf(event.category)
-  const when = whenLabel(event, now)
+  const day = dayOf(event, now)
+  const date = dateParts(event.starts_at)
   const note = statusNote(event)
   const distance = fix ? distanceMeters(fix, event) : null
   const people = useMemo(() => new Map((friends ?? []).map((f) => [f.id, f])), [friends])
+
+  // Le fanion le plus proche (250 m), s'il y en a un : c'est pour ça qu'on est là.
+  const near = useMemo(() => {
+    let best: { name: string; icon: PlaceIconName; color: string; d: number } | null = null
+    for (const p of places ?? []) {
+      const d = distanceMeters(p, event)
+      if (d <= 250 && (!best || d < best.d)) best = { name: p.name, icon: p.icon, color: p.color, d }
+    }
+    return best
+  }, [places, event])
 
   const loadInvites = useCallback(() => {
     listEventInvites(event.id)
@@ -125,13 +160,11 @@ function Detail({ event }: { event: EventRow }) {
           color: '#F2C94C',
           lat: event.lat,
           lng: event.lng,
-          note: `${event.title} · ${when.label}`.slice(0, 200),
+          note: `${event.title} · ${day.label}`.slice(0, 200),
         }))
       navigate(`/lieux/${place.id}/y-aller`)
     } catch (err) {
-      setError(
-        err instanceof ApiError && err.details ? err.details : 'Impossible de préparer le trajet. Réessaie.',
-      )
+      setError(err instanceof ApiError && err.details ? err.details : 'Impossible de préparer le trajet. Réessaie.')
       setBusy(null)
     }
   }
@@ -143,67 +176,104 @@ function Detail({ event }: { event: EventRow }) {
 
   const inviter = received ? people.get(received.from_id) : undefined
   const ended = Date.parse(event.ends_at) < now.getTime()
+  const open = !isCancelled(event) && !ended
 
   return (
     <main className={styles.detail}>
-      <div className={styles.hero} data-cat={event.category}>
-        {event.image_url && !imageFailed ? (
-          <img src={event.image_url} alt="" onError={() => setImageFailed(true)} />
-        ) : (
-          <span className={styles.heroEmoji}>{category.emoji}</span>
-        )}
+      <div className={styles.hero}>
+        <Poster event={event} size="lg" className={styles.heroPoster} />
         <button type="button" className={`${search.roundButton} ${styles.heroBack}`} onClick={back} aria-label="Retour">
           <ChevronLeftIcon />
         </button>
       </div>
 
-      <div className={styles.body}>
+      <div className={styles.sheet}>
+        <div className={styles.bigTicket}>
+          <span className={styles.bigDate} aria-hidden="true">
+            <span>{date.weekday}</span>
+            <span>{date.day}</span>
+            <span>{date.month}</span>
+          </span>
+          <span className={styles.bigInfo}>
+            <span className={`${styles.when} ${day.key === 'live' ? styles.live : ''}`}>{ended ? 'Terminé' : day.label}</span>
+            <h1 className={styles.title}>{event.title}</h1>
+            <span className={styles.kind}>{category.label}</span>
+          </span>
+        </div>
+
         {received && received.status === 'pending' && (
           <div className={styles.invitation}>
             {inviter && <Avatar name={inviter.display_name} color={inviter.avatar_color} config={inviter.avatar_config} onboarded={inviter.onboarded} size="md" />}
-            <p>
-              <strong>{inviter ? firstName(inviter.display_name) : 'Un pote'}</strong> t’invite. Tu viens ?
-            </p>
+            <p>{inviter ? firstName(inviter.display_name) : 'Un pote'} t’emmène. Tu viens ?</p>
             <div className={styles.invitationActions}>
               <button type="button" className={ui.primary} disabled={busy !== null} onClick={() => void respond(true)}>
                 {busy === 'going' ? '…' : 'J’y vais !'}
               </button>
-              <button type="button" className={ui.secondary} disabled={busy !== null} onClick={() => void respond(false)}>
+              <button type="button" className={styles.invitationNo} disabled={busy !== null} onClick={() => void respond(false)}>
                 Pas cette fois
               </button>
             </div>
           </div>
         )}
-        {received && received.status === 'going' && <p className={styles.going}>✅ Tu as dit que tu y vas !</p>}
+        {received && received.status === 'going' && <p className={styles.going}>Tu as dit oui : on se retrouve là-bas !</p>}
 
-        <p className={`${styles.when} ${when.live ? styles.live : ''}`}>{ended ? 'Terminé' : when.label}</p>
-        <h1 className={styles.title}>{event.title}</h1>
+        {near && (
+          <p className={styles.nearFlag}>
+            <Fanion icon={near.icon} color={near.color} size={26} />
+            <span>
+              {near.d < 60 ? 'Pile à ton fanion' : `À ${formatDistance(near.d)} de ton fanion`} <strong>{near.name}</strong>
+            </span>
+          </p>
+        )}
 
-        <div className={styles.facts}>
-          <span className={styles.fact}>
-            {category.emoji} {category.label}
-          </span>
-          {event.is_free === true && <span className={`${styles.fact} ${styles.factFree}`}>Gratuit</span>}
-          {distance !== null && <span className={`${styles.fact} ${styles.factAccent}`}>À {formatDistance(distance)}</span>}
-          {note && <span className={`${styles.fact} ${styles.factWarn}`}>{note}</span>}
-        </div>
+        {note && <span className={styles.warn}>{note}</span>}
 
-        <p className={styles.place}>
-          <strong>📍 {event.venue || 'Sur place'}</strong>
-          {(event.address || event.city) && <span>{[event.address, event.city].filter(Boolean).join(', ')}</span>}
-        </p>
-        {event.price_text && event.is_free !== true && <p className={styles.price}>🎟️ {event.price_text}</p>}
+        <ul className={styles.facts}>
+          <li className={styles.fact}>
+            <span className={styles.factIcon}>
+              <PinIcon size={20} />
+            </span>
+            <span className={styles.factText}>
+              {event.venue || 'Sur place'}
+              <span>
+                {[event.address, event.city].filter(Boolean).join(', ')}
+                {distance !== null && ` · à ${formatDistance(distance)} de toi`}
+              </span>
+            </span>
+          </li>
+          <li className={styles.fact}>
+            <span className={styles.factIcon}>
+              <ClockIcon />
+            </span>
+            <span className={styles.factText}>
+              {day.key === 'live' ? `Jusqu’à ${timeOf(event.ends_at)}` : `De ${timeOf(event.starts_at)} à ${timeOf(event.ends_at)}`}
+              <span>{day.key === 'live' ? 'Ça a déjà commencé' : day.heading}</span>
+            </span>
+          </li>
+          {(event.is_free !== null || event.price_text) && (
+            <li className={styles.fact}>
+              <span className={styles.factIcon}>
+                <TicketIcon />
+              </span>
+              <span className={styles.factText}>
+                {event.is_free ? <span className={styles.factFree}>Gratuit</span> : 'Entrée'}
+                {event.price_text && !event.is_free && <span>{event.price_text}</span>}
+              </span>
+            </li>
+          )}
+        </ul>
+
         {event.summary && <p className={styles.summary}>{event.summary}</p>}
 
-        {!isCancelled(event) && !ended && (
-          <>
+        {open && (
+          <div className={styles.actions}>
             <button type="button" className={`${ui.primary} ${ui.full} ${styles.goBig}`} disabled={busy !== null} onClick={() => void go()}>
               {busy === 'go' ? 'Préparation…' : 'Y aller'}
             </button>
             <button type="button" className={`${ui.secondary} ${ui.full}`} onClick={() => setInviteOpen(true)}>
-              💌 Viens avec moi
+              Viens avec moi
             </button>
-          </>
+          </div>
         )}
         {error && (
           <p className={ui.error} role="alert">
@@ -233,16 +303,24 @@ function Detail({ event }: { event: EventRow }) {
 
         {event.link && (
           <a className={styles.more} href={event.link} target="_blank" rel="noopener noreferrer">
-            Plus d’infos sur le site de l’organisateur ›
+            Plus d’infos chez l’organisateur ›
           </a>
         )}
         <p className={styles.credits}>
           {attribution(event)}
-          {event.image_credits && event.image_url && !imageFailed && ` · Photo : ${event.image_credits}`}
+          {event.image_credits && event.image_url && ` · Photo : ${event.image_credits}`}
         </p>
       </div>
 
-      <EventInviteSheet key={inviteOpen ? 'open' : 'closed'} open={inviteOpen} event={event} userId={userId} sent={sent} onClose={() => setInviteOpen(false)} onSent={loadInvites} />
+      <EventInviteSheet
+        key={inviteOpen ? 'open' : 'closed'}
+        open={inviteOpen}
+        event={event}
+        userId={userId}
+        sent={sent}
+        onClose={() => setInviteOpen(false)}
+        onSent={loadInvites}
+      />
     </main>
   )
 }

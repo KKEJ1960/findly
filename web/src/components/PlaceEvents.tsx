@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { useNow } from '../hooks/useNow'
-import { eventsNear, isNotReady, whenLabel, categoryOf, type EventNearRow } from '../lib/events'
+import { categoryOf, dateParts, eventsNear, isNotReady, timeOf, type EventNearRow } from '../lib/events'
 import { updatePlace, type Place } from '../lib/places'
 import { supabase } from '../lib/supabase'
 import styles from './PlaceEvents.module.css'
@@ -71,7 +71,7 @@ export function PlaceEvents({ place, mine }: { place: Place; mine: boolean }) {
 
   return (
     <section className={styles.section}>
-      <h2 className={styles.heading}>📅 À venir ici</h2>
+      <h2 className={styles.heading}>À venir ici</h2>
       {events === null ? (
         <p className={styles.muted}>Je regarde ce qui est prévu…</p>
       ) : events.length === 0 ? (
@@ -81,12 +81,15 @@ export function PlaceEvents({ place, mine }: { place: Place; mine: boolean }) {
           {events.map((e) => (
             <li key={e.id}>
               <Link to={`/sortir/${e.id}`} className={styles.item}>
-                <span className={styles.emoji} aria-hidden="true">
-                  {categoryOf(e.category).emoji}
+                <span className={styles.date} aria-hidden="true">
+                  <span>{dateParts(e.starts_at).day}</span>
+                  <span>{dateParts(e.starts_at).month}</span>
                 </span>
                 <span className={styles.text}>
                   <strong>{e.title}</strong>
-                  <span>{whenLabel(e, now).label}</span>
+                  <span>
+                    {e.starts_at <= now.toISOString() ? 'En ce moment' : `${dateParts(e.starts_at).weekday} · ${timeOf(e.starts_at)}`} · {categoryOf(e.category).label}
+                  </span>
                 </span>
               </Link>
             </li>

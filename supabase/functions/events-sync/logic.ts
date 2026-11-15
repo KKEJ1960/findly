@@ -62,7 +62,7 @@ export function guessCategory(...texts: (string | null | undefined)[]): Category
 
 // Événements professionnels (emploi, entreprise, formations pour les pros) : pas une sortie.
 const PROFESSIONAL = words(
-  "recrutement|emploi|job dating|business|entreprises?|entrepreneur\\p{L}*|micro[- ]entreprise|cr[ée]ation d['’]entreprise|tr[ée]sorerie|facture [ée]lectronique|convention d['’]affaires|orientation|formations?|france travail|m[ée]tiers|relais m[ée]dico[- ]sociaux|sensibilisation|webinaire|personal branding|ess|conseil municipal|r[ée]union publique|enqu[êe]te publique",
+  "recrutement|emploi|job dating|business|entreprises?|entrepreneur\\p{L}*|micro[- ]entreprise|cr[ée]ation d['’]entreprise|tr[ée]sorerie|facture [ée]lectronique|convention d['’]affaires|orientation|formations?|france travail|m[ée]tiers|relais|m[ée]diation|enseignants|professionnels|sensibilisation|webinaire|personal branding|ess|conseil municipal|r[ée]union publique|enqu[êe]te publique",
 );
 
 export function isProfessional(title: string, summary: string): boolean {

@@ -60,6 +60,7 @@ check(logic.guessCategory('L’Avare', 'théâtre') === 'culture', 'mots-clés d
 check(logic.guessCategory('Battle hip hop') === 'music', 'hip-hop → musique')
 check(logic.guessCategory('Atelier dès 6 ans') === 'family', '« dès 6 ans » → famille')
 check(logic.isProfessional('Forum recrutement industrie', '') && logic.isProfessional('Micro-entreprise : les clés pour démarrer', ''), 'événements pro écartés (recrutement, entreprise)')
+check(logic.isProfessional('Découverte de l’offre à destination des relais', ''), 'visites pour les relais (pros) écartées')
 check(!logic.isProfessional('Concert de Noël', 'Musique et chant choral'), 'un concert n’est pas un événement pro')
 check(logic.fromOpenAgenda({ ...sample, title: { fr: 'SQY Business Day' } }, NOW) === null, 'événement pro : ignoré pendant la synchronisation')
 check(logic.guessFree('Tarif : 12 €') === false && logic.guessFree(null) === null, 'payant / inconnu')

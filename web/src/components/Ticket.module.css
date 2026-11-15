@@ -1,0 +1,254 @@
+.ticket {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--r-card);
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+  transition: transform 0.18s cubic-bezier(0.3, 1.4, 0.6, 1);
+}
+
+.ticket:active {
+  transform: scale(0.98) rotate(-0.4deg);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ticket:hover {
+    transform: translateY(-2px) rotate(-0.4deg);
+  }
+}
+
+/* ------------------------------------------------------------------ Affiche */
+.top {
+  position: relative;
+}
+
+.poster {
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  border-radius: var(--r-card) var(--r-card) 0 0;
+}
+
+.compact .poster {
+  aspect-ratio: 4 / 3;
+}
+
+.live,
+.free {
+  position: absolute;
+  top: 10px;
+  padding: 4px 9px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.live {
+  left: 10px;
+  background: var(--success);
+  color: var(--on-accent);
+}
+
+.live::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--on-accent);
+  vertical-align: 1px;
+  animation: kf-blink 1.4s ease-in-out infinite;
+}
+
+.free {
+  right: 10px;
+  background: var(--bg);
+  color: var(--success);
+}
+
+/* ------------------------------------------------------------------ Ligne perforée */
+.perforation {
+  position: relative;
+  height: 0;
+  margin: 0 16px;
+  border-top: 2px dashed var(--border);
+}
+
+/* Les encoches du billet, découpées dans le fond de la page. */
+.perforation::before,
+.perforation::after {
+  content: '';
+  position: absolute;
+  top: -12px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--bg);
+}
+
+.perforation::before {
+  left: -28px;
+}
+
+.perforation::after {
+  right: -28px;
+}
+
+/* ------------------------------------------------------------------ Talon */
+.stub {
+  display: flex;
+  gap: 14px;
+  padding: 14px 16px 16px;
+}
+
+/* Page d'éphéméride. */
+.date {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  width: 58px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--text);
+  color: var(--on-accent);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
+  transform: rotate(-3deg);
+}
+
+.weekday {
+  width: 100%;
+  padding: 3px 0;
+  background: var(--accent);
+  font-size: 11px;
+  font-weight: 900;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.day {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.05;
+}
+
+.month {
+  padding-bottom: 4px;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.when {
+  color: var(--accent);
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.kind {
+  color: var(--muted);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 1.15;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.near,
+.where {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.near span,
+.where {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.near strong {
+  color: var(--text);
+}
+
+.note {
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(255, 77, 106, 0.16);
+  color: var(--danger);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+/* ------------------------------------------------------------------ Version compacte (carrousel) */
+.compact .stub {
+  gap: 10px;
+  padding: 12px;
+}
+
+.compact .date {
+  width: 46px;
+}
+
+.compact .day {
+  font-size: 22px;
+}
+
+.compact .title {
+  font-size: 16px;
+}
+
+.compact .perforation {
+  margin: 0 12px;
+}
+
+.compact .perforation::before {
+  left: -24px;
+}
+
+.compact .perforation::after {
+  right: -24px;
+}
+
+@keyframes kf-blink {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ticket,
+  .live::before {
+    animation: none;
+    transition: none;
+  }
+}

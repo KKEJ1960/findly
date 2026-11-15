@@ -1,195 +1,362 @@
-/* ------------------------------------------------------------------ Liste « Sortir » */
+/* =============================================================================
+   « Sortir » : le journal de mes fanions
+   ============================================================================= */
+.page {
+  min-height: 100dvh;
+  padding-bottom: calc(env(safe-area-inset-bottom) + 32px);
+  background: var(--bg);
+}
+
+/* ------------------------------------------------------------------ En-tête (une « une » de journal) */
+.masthead {
+  position: relative;
+  max-width: 880px;
+  margin: 0 auto;
+  padding: calc(env(safe-area-inset-top) + 16px) var(--gutter) 22px;
+}
+
+.back {
+  margin-bottom: 18px;
+}
+
+.flags {
+  display: flex;
+  margin-bottom: 10px;
+}
+
+.flag {
+  margin-right: -6px;
+  transform-origin: 30% 100%;
+  animation: kf-wave 2.6s ease-in-out infinite;
+  animation-delay: calc(var(--i, 0) * 0.18s);
+}
+
+.kicker {
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.headline {
+  max-width: 14ch;
+  margin-top: 4px;
+  font-family: var(--font-display);
+  font-size: clamp(34px, 10vw, 56px);
+  font-weight: 800;
+  line-height: 0.98;
+  letter-spacing: -0.02em;
+}
+
+.standfirst {
+  max-width: 46ch;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
 .main {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  width: 100%;
-  max-width: var(--max-width);
+  gap: 26px;
+  max-width: 880px;
   margin: 0 auto;
-  padding: 0 var(--gutter) calc(env(safe-area-inset-bottom) + 32px);
+  padding: 0 var(--gutter);
 }
 
-.intro {
-  color: var(--muted);
-  font-weight: 600;
-}
-
-.segmented {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 4px;
-  padding: 4px;
-  border-radius: var(--r-button);
-  background: var(--surface);
-}
-
-.segmented button,
-.radius button {
-  min-height: 38px;
-  padding: 0 6px;
-  border: 0;
-  border-radius: var(--r-button);
-  background: transparent;
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 800;
-  cursor: pointer;
-}
-
-.segmented button[aria-checked='true'],
-.radius button[aria-checked='true'] {
-  background: var(--accent);
-  color: var(--on-accent);
-}
-
-.chips {
-  display: flex;
-  gap: 8px;
-  margin: 0 calc(var(--gutter) * -1);
-  padding: 2px var(--gutter);
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.chips::-webkit-scrollbar {
-  display: none;
-}
-
-.chips button {
-  flex: none;
-  min-height: 38px;
-  padding: 0 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--r-button);
-  background: var(--surface);
-  color: var(--text);
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.chips button[aria-checked='true'] {
-  border-color: var(--text);
-  background: var(--text);
-  color: var(--on-accent);
-}
-
-.radius {
-  display: flex;
-  gap: 4px;
-  align-self: flex-start;
-  padding: 3px;
-  border-radius: var(--r-button);
-  background: var(--surface);
-}
-
-.radius button {
-  min-height: 32px;
-  padding: 0 12px;
-}
-
-.list {
+/* ------------------------------------------------------------------ Le journal, jour par jour */
+.day {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
+}
+
+.dayHeading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 800;
+}
+
+/* Un trait qui file jusqu'au bord, comme une rubrique. */
+.dayHeading::after {
+  content: '';
+  flex: 1;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--border);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.empty {
+@media (min-width: 720px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ------------------------------------------------------------------ Invitations reçues (enveloppes) */
+.envelopes {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.envelope {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  overflow: hidden;
+  border-radius: 18px;
+  background: var(--text);
+  color: var(--on-accent);
+  text-decoration: none;
+  transform: rotate(-0.6deg);
+}
+
+/* Le rabat de l'enveloppe. */
+.envelope::before {
+  content: '';
+  position: absolute;
+  top: -40px;
+  left: 50%;
+  width: 120%;
+  height: 80px;
+  border-radius: 0 0 50% 50%;
+  background: rgba(18, 17, 16, 0.06);
+  transform: translateX(-50%);
+}
+
+.envelopeSeal {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.envelopeText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.envelopeText strong {
+  font-family: var(--font-display);
+  font-size: 17px;
+}
+
+.envelopeText span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  opacity: 0.7;
+}
+
+.envelopeDate {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  color: var(--accent);
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.envelopeDate small {
+  color: var(--on-accent);
+  font-family: var(--font-body);
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+/* ------------------------------------------------------------------ États calmes */
+.calm {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 10px;
-  padding: 32px 12px;
+  padding: 28px 18px 32px;
+  border: 2px dashed var(--border);
+  border-radius: var(--r-card);
+  text-align: center;
+}
+
+.calm strong {
+  font-family: var(--font-display);
+  font-size: 22px;
+}
+
+.calm p {
+  max-width: 36ch;
   color: var(--muted);
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.calmFlags {
+  position: relative;
+}
+
+.calmFlag {
+  transform: rotate(-8deg);
+}
+
+.zzz {
+  position: absolute;
+  top: -6px;
+  right: -30px;
+  color: var(--muted);
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  animation: kf-float 3s ease-in-out infinite;
+}
+
+/* ------------------------------------------------------------------ Pas loin de toi */
+.around {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.aroundAsk {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 16px;
+  border: 0;
+  border-radius: var(--r-card);
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.aroundAskText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.aroundAskText strong {
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 18px;
+}
+
+/* Petit radar : on « écoute » le quartier. */
+.radar {
+  position: relative;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border: 2px solid var(--success);
+  border-radius: 50%;
+}
+
+.radar::before,
+.radar::after {
+  content: '';
+  position: absolute;
+  inset: 10px;
+  border-radius: 50%;
+  background: var(--success);
+}
+
+.radar::after {
+  inset: -2px;
+  border: 2px solid var(--success);
+  background: none;
+  animation: kf-ping 2s ease-out infinite;
+}
+
+.aroundNote {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.carousel {
+  display: grid;
+  grid-auto-columns: minmax(230px, 70%);
+  grid-auto-flow: column;
+  gap: 14px;
+  margin: 0 calc(var(--gutter) * -1);
+  padding: 4px var(--gutter) 10px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  list-style: none;
+}
+
+.carousel::-webkit-scrollbar {
+  display: none;
+}
+
+.carousel > * {
+  scroll-snap-align: start;
+}
+
+@media (min-width: 720px) {
+  .carousel {
+    grid-auto-columns: 260px;
+  }
+}
+
+.colophon {
+  color: var(--muted);
+  font-size: 12px;
   font-weight: 600;
   text-align: center;
 }
 
-.emptyEmoji {
-  font-size: 56px;
-}
-
-.invites {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.invite {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-  border: 2px solid var(--accent);
-  border-radius: var(--r-card);
-  background: var(--surface);
-  color: var(--text);
-  text-decoration: none;
-}
-
-.invite > span:last-child {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  font-size: 13px;
-  color: var(--muted);
-  font-weight: 600;
-}
-
-.invite strong {
-  color: var(--text);
-  font-size: 15px;
-}
-
-.inviteEmoji {
-  font-size: 30px;
-}
-
-/* ------------------------------------------------------------------ Fiche d'une sortie */
+/* =============================================================================
+   Fiche d'une sortie
+   ============================================================================= */
 .detail {
-  display: flex;
-  flex-direction: column;
   min-height: 100dvh;
-  padding-bottom: calc(env(safe-area-inset-bottom) + 24px);
+  padding-bottom: calc(env(safe-area-inset-bottom) + 32px);
+  background: var(--bg);
 }
 
 .hero {
   position: relative;
-  display: grid;
-  place-items: center;
-  height: min(40dvh, 340px);
-  overflow: hidden;
-  background: var(--surface-2);
+  max-width: 880px;
+  margin: 0 auto;
 }
 
-.hero[data-cat='music'],
-.hero[data-cat='party'] {
-  background: #4a2a6b;
-}
-.hero[data-cat='food'],
-.hero[data-cat='market'] {
-  background: #6b4a2b;
-}
-.hero[data-cat='sport'],
-.hero[data-cat='nature'] {
-  background: #1f5a48;
-}
-.hero[data-cat='culture'],
-.hero[data-cat='family'] {
-  background: #2b4a6b;
-}
-
-.hero img {
+.heroPoster {
   width: 100%;
-  height: 100%;
-  object-fit: cover;
+  height: min(52dvh, 460px);
 }
 
-.heroEmoji {
-  font-size: 110px;
-  animation: kf-bob 2.4s ease-in-out infinite;
+@media (min-width: 720px) {
+  .heroPoster {
+    border-radius: 0 0 var(--r-card) var(--r-card);
+  }
 }
 
 .heroBack {
@@ -198,21 +365,77 @@
   left: var(--gutter);
 }
 
-.body {
+.sheet {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 16px;
+  max-width: 640px;
+  margin: -28px auto 0;
+  padding: 0 var(--gutter);
+}
+
+/* Le grand billet sous l'affiche. */
+.bigTicket {
+  display: flex;
+  gap: 16px;
+  padding: 18px;
+  border-radius: var(--r-card);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.bigDate {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  align-self: flex-start;
+  width: 70px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--text);
+  color: var(--on-accent);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
+  transform: rotate(-3deg);
+}
+
+.bigDate span:nth-child(1) {
   width: 100%;
-  max-width: var(--max-width);
-  margin: -22px auto 0;
-  padding: 22px var(--gutter) 0;
-  border-radius: var(--r-card) var(--r-card) 0 0;
-  background: var(--bg);
+  padding: 4px 0;
+  background: var(--accent);
+  font-size: 12px;
+  font-weight: 900;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.bigDate span:nth-child(2) {
+  font-family: var(--font-display);
+  font-size: 36px;
+  font-weight: 800;
+  line-height: 1.05;
+}
+
+.bigDate span:nth-child(3) {
+  padding-bottom: 6px;
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.bigInfo {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
 }
 
 .when {
   color: var(--accent);
+  font-family: var(--font-display);
+  font-size: 16px;
   font-weight: 800;
 }
 
@@ -222,59 +445,95 @@
 
 .title {
   font-family: var(--font-display);
-  font-size: 28px;
+  font-size: clamp(24px, 6.5vw, 32px);
   font-weight: 800;
-  line-height: 1.1;
+  line-height: 1.08;
+  overflow-wrap: anywhere;
+}
+
+.kind {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.nearFlag {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: var(--surface);
+  font-weight: 700;
+}
+
+.nearFlag strong {
+  color: var(--text);
 }
 
 .facts {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .fact {
-  padding: 4px 10px;
-  border-radius: var(--r-button);
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.factIcon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
   background: var(--surface-2);
-  font-size: 13px;
-  font-weight: 800;
+  color: var(--accent);
+}
+
+.factText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding-top: 1px;
+  font-weight: 700;
+}
+
+.factText span {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .factFree {
-  background: var(--success);
-  color: var(--on-accent);
+  color: var(--success);
 }
 
-.factAccent {
-  background: var(--accent);
-  color: var(--on-accent);
-}
-
-.factWarn {
-  background: rgba(255, 77, 106, 0.18);
+.warn {
+  align-self: flex-start;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(255, 77, 106, 0.16);
   color: var(--danger);
-}
-
-.place {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-weight: 600;
-}
-
-.place span {
-  color: var(--muted);
-  font-size: 14px;
-}
-
-.price {
-  color: var(--muted);
-  font-weight: 600;
+  font-weight: 800;
 }
 
 .summary {
-  line-height: 1.5;
+  color: var(--text);
+  line-height: 1.55;
+}
+
+.actions {
+  display: grid;
+  gap: 10px;
 }
 
 .goBig {
@@ -283,21 +542,25 @@
   font-size: 20px;
 }
 
+/* Invitation reçue, en tête de la fiche. */
 .invitation {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-  padding: 14px;
-  border: 2px solid var(--accent);
+  gap: 12px;
+  padding: 16px;
   border-radius: var(--r-card);
-  background: var(--surface);
+  background: var(--text);
+  color: var(--on-accent);
+  transform: rotate(-0.5deg);
 }
 
 .invitation p {
   flex: 1;
   min-width: 160px;
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 800;
 }
 
 .invitationActions {
@@ -307,16 +570,31 @@
   width: 100%;
 }
 
+.invitationNo {
+  min-height: var(--tap);
+  border: 2px solid var(--on-accent);
+  border-radius: var(--r-button);
+  background: transparent;
+  color: var(--on-accent);
+  font-weight: 800;
+  cursor: pointer;
+}
+
 .going {
-  padding: 10px 14px;
+  padding: 12px 16px;
   border-radius: var(--r-card);
   background: rgba(62, 224, 176, 0.14);
   color: var(--success);
   font-weight: 800;
 }
 
+.crew {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 .crew h2 {
-  margin-bottom: 8px;
   font-family: var(--font-display);
   font-size: 18px;
 }
@@ -342,12 +620,16 @@
 }
 
 .crewStatus {
+  padding: 3px 10px;
+  border-radius: var(--r-button);
+  background: var(--surface-2);
   color: var(--muted);
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 800;
 }
 
 .crewStatus[data-status='going'] {
+  background: rgba(62, 224, 176, 0.16);
   color: var(--success);
 }
 
@@ -361,16 +643,47 @@
   color: var(--muted);
   font-size: 12px;
   font-weight: 600;
+  line-height: 1.4;
 }
 
-@keyframes kf-bob {
+/* ------------------------------------------------------------------ Animations */
+@keyframes kf-wave {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
   50% {
-    transform: translateY(-6px) rotate(-3deg);
+    transform: rotate(-7deg);
+  }
+}
+
+@keyframes kf-float {
+  0%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.5;
+  }
+  50% {
+    transform: translateY(-6px);
+    opacity: 1;
+  }
+}
+
+@keyframes kf-ping {
+  0% {
+    transform: scale(0.6);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.5);
+    opacity: 0;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .heroEmoji {
+  .flag,
+  .zzz,
+  .radar::after {
     animation: none;
   }
 }

@@ -10,7 +10,8 @@ import { Illustration } from '../components/Illustration'
 import { RequestsBanner } from '../components/RequestsBanner'
 import { Skeleton } from '../components/Skeleton'
 import { useHomeData } from '../hooks/useHomeData'
-import { useTonightCount } from '../hooks/useTonightCount'
+import { useNow } from '../hooks/useNow'
+import { useOutingTeaser } from '../hooks/useOutingTeaser'
 import type { Friend } from '../lib/api'
 import { hasChosenName } from '../lib/people'
 import { useSession } from '../session/useSession'
@@ -21,7 +22,8 @@ export default function Home() {
   const { friends, requestCount, openSearch, error } = useHomeData(session.user?.id ?? null)
   const [sheetOpen, setSheetOpen] = useState(false)
   const [confirmFriend, setConfirmFriend] = useState<Friend | null>(null)
-  const tonight = useTonightCount(session.status === 'ready')
+  const outings = useOutingTeaser(session.status === 'ready')
+  const today = new Date(useNow(60_000))
 
   const openPicker = (friend: Friend | null) => {
     setConfirmFriend(friend)
@@ -68,17 +70,19 @@ export default function Home() {
           )}
 
           <Link to="/sortir" className={`${styles.plant} ${styles.outing}`}>
-            <span className={styles.outingEmoji} aria-hidden="true">
-              🎉
+            <span className={styles.outingStub} aria-hidden="true">
+              <span>{today.toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', '')}</span>
+              <span>{today.getDate()}</span>
             </span>
             <span className={styles.plantText}>
-              <span className={styles.plantTitle}>Sortir</span>
+              <span className={styles.plantTitle}>{outings ? 'Ça bouge à tes fanions' : 'Sortir'}</span>
               <span className={styles.plantSub}>
-                {tonight !== null && tonight > 0
-                  ? `${tonight >= 100 ? '100+' : tonight} sortie${tonight > 1 ? 's' : ''} aujourd’hui près de toi`
-                  : 'Concerts, marchés, expos… autour de toi'}
+                {outings
+                  ? `${outings} rendez-vous cette semaine`
+                  : 'Ce qui se passe à tes coins préférés'}
               </span>
             </span>
+            {outings ? <span className={styles.outingCount}>{outings > 99 ? '99+' : outings}</span> : null}
             <span className={styles.plantArrow} aria-hidden="true">
               ›
             </span>

@@ -35,7 +35,7 @@ const OA_BASE = "https://api.openagenda.com/v2";
 const TIME_BUDGET_MS = 100_000;
 const PAGE_SIZE = 300;
 /** À augmenter quand la transformation des événements change (catégories, filtres). */
-const SYNC_VERSION = "v2";
+const SYNC_VERSION = "v3";
 
 function safeEqual(a: string, b: string): boolean {
   if (a.length !== b.length) return false;

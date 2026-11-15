@@ -1,0 +1,98 @@
+.poster {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+
+.poster img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* ------------------------------------------------------------------ Affiche typographique */
+.type {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 14px 16px;
+  background: var(--ink);
+  color: var(--on-accent);
+}
+
+/* Coins « scotchés » : l'affiche est collée au mur. */
+.type::before,
+.type::after {
+  content: '';
+  position: absolute;
+  width: 46px;
+  height: 14px;
+  background: rgba(247, 242, 234, 0.55);
+  transform: rotate(-35deg);
+}
+
+.type::before {
+  top: 6px;
+  left: -12px;
+}
+
+.type::after {
+  right: -12px;
+  bottom: 6px;
+}
+
+.band {
+  align-self: flex-start;
+  padding: 3px 8px;
+  border: 2px solid currentColor;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.headline {
+  display: -webkit-box;
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.place {
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  opacity: 0.75;
+}
+
+.sm .headline {
+  font-size: 18px;
+}
+
+.md .headline {
+  font-size: 30px;
+}
+
+.type.lg {
+  padding: calc(env(safe-area-inset-top) + 64px) 24px 44px;
+}
+
+.type.lg .headline {
+  font-size: clamp(38px, 11vw, 64px);
+  -webkit-line-clamp: 4;
+}
+
+.type.lg .band {
+  font-size: 13px;
+}
