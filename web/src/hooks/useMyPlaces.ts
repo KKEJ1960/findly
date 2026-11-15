@@ -6,7 +6,8 @@ import { cachedPlaces, listMyPlaces, rememberPlaces, type Place } from '../lib/p
  * on affiche la dernière copie (offline = true).
  */
 export function useMyPlaces(userId: string | null) {
-  const [places, setPlaces] = useState<Place[] | null>(null)
+  // Dernière copie sur l'appareil : affichée tout de suite, remplacée dès que le serveur répond.
+  const [places, setPlaces] = useState<Place[] | null>(() => (userId ? cachedPlaces(userId) : null))
   const [error, setError] = useState(false)
   const [offline, setOffline] = useState(false)
 

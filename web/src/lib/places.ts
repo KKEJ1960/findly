@@ -1,5 +1,6 @@
 // « Mes lieux » : constantes et accès aux données (RLS : je ne lis que mes lieux
 // et ceux qu'un ami m'a partagés ; je ne modifie que les miens).
+import { cachedQuery, invalidateQueries } from './queryCache'
 import { unwrap } from './api'
 import type { PlaceIconName, PlaceInsert, PlaceRow, PlaceUpdate, ProfileRow } from './database.types'
 import { supabase } from './supabase'
@@ -75,7 +76,14 @@ function findCachedPlace(id: string): Place | null {
 
 /** Mes lieux, du plus récent au plus ancien. */
 export async function listMyPlaces(userId: string): Promise<Place[]> {
-  return unwrap(await supabase.from('places').select(COLUMNS).eq('user_id', userId).order('created_at', { ascending: false }))
+  return cachedQuery(`places:${userId}`, async () =>
+    unwrap(await supabase.from('places').select(COLUMNS).eq('user_id', userId).order('created_at', { ascending: false })),
+  )
+}
+
+/** Tout ce qui dépend de mes lieux (liste, partages, badges, statistiques). */
+function placesChanged() {
+  invalidateQueries('places', 'shares', 'sharedWithMe', 'stats', 'visits')
 }
 
 /** Un lieu (le mien ou partagé avec moi) ; null s'il n'existe pas ou n'est plus accessible. Hors connexion : la copie locale. */
@@ -92,25 +100,45 @@ export async function getPlace(id: string): Promise<Place | null> {
 }
 
 export async function createPlace(place: PlaceInsert): Promise<Place> {
-  return unwrap(await supabase.from('places').insert(place).select(COLUMNS).single())
+  try {
+    return unwrap(await supabase.from('places').insert(place).select(COLUMNS).single())
+  } finally {
+    placesChanged()
+  }
 }
 
 export async function updatePlace(id: string, patch: PlaceUpdate): Promise<Place> {
-  return unwrap(await supabase.from('places').update(patch).eq('id', id).select(COLUMNS).single())
+  try {
+    return unwrap(await supabase.from('places').update(patch).eq('id', id).select(COLUMNS).single())
+  } finally {
+    placesChanged()
+  }
 }
 
 export async function deletePlace(id: string): Promise<void> {
-  unwrap(await supabase.from('places').delete().eq('id', id))
+  try {
+    unwrap(await supabase.from('places').delete().eq('id', id))
+  } finally {
+    placesChanged()
+  }
 }
 
 export async function deleteAllMyPlaces(userId: string): Promise<void> {
-  unwrap(await supabase.from('places').delete().eq('user_id', userId))
+  try {
+    unwrap(await supabase.from('places').delete().eq('user_id', userId))
+  } finally {
+    placesChanged()
+  }
 }
 
 /** +1 visite (au plus une fois par heure) ; counted = false si déjà comptée. */
 export async function recordVisit(id: string): Promise<{ counted: boolean; visits_count: number }> {
-  const rows = unwrap(await supabase.rpc('record_visit', { p_place_id: id }))
-  return rows[0] ?? { counted: false, visits_count: 0 }
+  try {
+    const rows = unwrap(await supabase.rpc('record_visit', { p_place_id: id }))
+    return rows[0] ?? { counted: false, visits_count: 0 }
+  } finally {
+    placesChanged()
+  }
 }
 
 /** Compteurs pour les Paramètres. */
@@ -146,6 +174,10 @@ const OWNER_COLUMNS = 'id, display_name, avatar_color, avatar_config, onboarded'
 
 /** Lieux que mes amis m'ont partagés, du plus récent au plus ancien. */
 export async function listSharedWithMe(userId: string): Promise<SharedPlace[]> {
+  return cachedQuery(`sharedWithMe:${userId}`, () => fetchSharedWithMe(userId))
+}
+
+async function fetchSharedWithMe(userId: string): Promise<SharedPlace[]> {
   const shares = unwrap(
     await supabase.from('place_shares').select('place_id, created_at').eq('shared_with', userId).order('created_at', { ascending: false }),
   )
@@ -173,13 +205,26 @@ export async function listShares(placeId: string): Promise<string[]> {
   return unwrap(await supabase.from('place_shares').select('shared_with').eq('place_id', placeId)).map((s) => s.shared_with)
 }
 
+/** Tous les partages visibles (les miens et ceux reçus), pour les badges. */
+export async function listAllShares(): Promise<{ place_id: string; shared_with: string }[]> {
+  return cachedQuery('shares', async () => unwrap(await supabase.from('place_shares').select('place_id, shared_with')))
+}
+
 export async function sharePlace(placeId: string, friendIds: string[]): Promise<void> {
   if (friendIds.length === 0) return
-  unwrap(await supabase.from('place_shares').insert(friendIds.map((id) => ({ place_id: placeId, shared_with: id }))))
+  try {
+    unwrap(await supabase.from('place_shares').insert(friendIds.map((id) => ({ place_id: placeId, shared_with: id }))))
+  } finally {
+    placesChanged()
+  }
 }
 
 export async function unsharePlace(placeId: string, friendId: string): Promise<void> {
-  unwrap(await supabase.from('place_shares').delete().eq('place_id', placeId).eq('shared_with', friendId))
+  try {
+    unwrap(await supabase.from('place_shares').delete().eq('place_id', placeId).eq('shared_with', friendId))
+  } finally {
+    placesChanged()
+  }
 }
 
 /**
@@ -188,5 +233,9 @@ export async function unsharePlace(placeId: string, friendId: string): Promise<v
  * Une seconde fois : erreur place_not_found (déjà enregistré).
  */
 export async function saveSharedPlace(placeId: string): Promise<string> {
-  return unwrap(await supabase.rpc('save_shared_place', { p_place_id: placeId }))
+  try {
+    return unwrap(await supabase.rpc('save_shared_place', { p_place_id: placeId }))
+  } finally {
+    placesChanged()
+  }
 }

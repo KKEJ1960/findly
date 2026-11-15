@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { countIncomingFriendRequests, getActiveSearch, getIncomingSearch, type SearchDetails } from '../lib/api'
+import { countIncomingFriendRequests, friendsChanged, getActiveSearch, getIncomingSearch, type SearchDetails } from '../lib/api'
+import { invalidateQueries } from '../lib/queryCache'
 import { syncPushSubscription } from '../lib/push'
 import { supabase } from '../lib/supabase'
 import { useSession } from '../session/useSession'
@@ -48,7 +49,10 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       if (existing.topic === `realtime:${topic}`) void supabase.removeChannel(existing)
     }
 
-    const onFriendships = () => setFriendshipsVersion((v) => v + 1)
+    const onFriendships = () => {
+      friendsChanged()
+      setFriendshipsVersion((v) => v + 1)
+    }
     const onSearches = () => setSearchesVersion((v) => v + 1)
 
     // Tous les .on() AVANT .subscribe().
@@ -113,6 +117,8 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     if (!userId) return
     const onVisible = () => {
       if (document.visibilityState !== 'visible') return
+      // Retour sur l'appli : des choses ont pu changer ailleurs (partages reçus, amis…).
+      invalidateQueries()
       setFriendshipsVersion((v) => v + 1)
       setSearchesVersion((v) => v + 1)
     }

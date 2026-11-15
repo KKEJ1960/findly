@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { listMyFriends, type Friend } from '../lib/api'
 import { badgesInitialized, computeBadges, markBadgesSeen, seenBadges, type Badge } from '../lib/fun'
-import { listMyPlaces, type Place } from '../lib/places'
+import { listAllShares, listMyPlaces, type Place } from '../lib/places'
 import { EMPTY_STATS, fetchMyStats, fetchMyVisits, type MyStats } from '../lib/stats'
-import { supabase } from '../lib/supabase'
 
 /**
  * Mes badges, et ceux gagnés depuis la dernière fois (à fêter).
@@ -20,13 +19,13 @@ export function useBadges(userId: string | null) {
     try {
       const [places, shares, friends, stats, visits] = await Promise.all([
         listMyPlaces(userId),
-        supabase.from('place_shares').select('place_id, shared_with'),
+        listAllShares().catch(() => []),
         listMyFriends().catch(() => []),
         fetchMyStats(userId).catch(() => EMPTY_STATS),
         fetchMyVisits().catch(() => []),
       ])
       const mine = new Set(places.map((p) => p.id))
-      const rows = shares.data ?? []
+      const rows = shares
       setData({ places, stats, visits, friends })
       const already = new Set(seenBadges(userId))
       const list = computeBadges({

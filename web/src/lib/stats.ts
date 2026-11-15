@@ -1,6 +1,7 @@
 // Statistiques personnelles (aucune position) : retrouvailles, distance guidée, visites.
 import { unwrap } from './api'
 import type { PlaceVisitRow, UserStatsRow } from './database.types'
+import { cachedQuery, invalidateQueries } from './queryCache'
 import { supabase } from './supabase'
 
 export type MyStats = Omit<UserStatsRow, 'user_id' | 'updated_at'>
@@ -8,19 +9,24 @@ export type MyStats = Omit<UserStatsRow, 'user_id' | 'updated_at'>
 export const EMPTY_STATS: MyStats = { found_total: 0, found_fast: 0, best_found_seconds: null, guided_meters: 0, guided_trips: 0 }
 
 export async function fetchMyStats(userId: string): Promise<MyStats> {
-  const row = unwrap(await supabase.from('user_stats').select('*').eq('user_id', userId).maybeSingle())
-  return row ?? EMPTY_STATS
+  return cachedQuery(`stats:${userId}`, async () => {
+    const row = unwrap(await supabase.from('user_stats').select('*').eq('user_id', userId).maybeSingle())
+    return row ?? EMPTY_STATS
+  })
 }
 
 /** Dates de mes visites (les plus récentes d'abord). */
 export async function fetchMyVisits(): Promise<Pick<PlaceVisitRow, 'place_id' | 'visited_at'>[]> {
-  return unwrap(await supabase.from('place_visits').select('place_id, visited_at').order('visited_at', { ascending: false }).limit(1000))
+  return cachedQuery('visits', async () =>
+    unwrap(await supabase.from('place_visits').select('place_id, visited_at').order('visited_at', { ascending: false }).limit(1000)),
+  )
 }
 
 /** Ajoute un trajet guidé (rien en dessous de 30 m). */
 export async function addGuidedTrip(meters: number): Promise<void> {
   if (meters < 30) return
   await supabase.rpc('add_guided_trip', { p_meters: Math.round(meters) })
+  invalidateQueries('stats')
 }
 
 /** Jours d'affilée avec au moins une visite, jusqu'à aujourd'hui ou hier. */

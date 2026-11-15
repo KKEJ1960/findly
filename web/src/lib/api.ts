@@ -1,6 +1,7 @@
 // Une fonction typée par fonction SQL appelable (supabase/migrations, schéma public).
 // Toutes lèvent une ApiError en cas d'échec.
 
+import { cachedQuery, invalidateQueries } from './queryCache'
 import type { PostgrestError } from '@supabase/supabase-js'
 import type {
   MyFriendRow,
@@ -132,6 +133,15 @@ export function unwrap<T>({ data, error }: { data: T | null; error: PostgrestErr
 
 /** Mes potes (amitiés acceptées), triés par nom. */
 export async function listMyFriends(): Promise<Friend[]> {
+  return cachedQuery('friends', fetchMyFriends)
+}
+
+/** Ma liste d'amis a changé (ajout, retrait, retrouvailles, réglage…). */
+export function friendsChanged() {
+  invalidateQueries('friends', 'stats')
+}
+
+async function fetchMyFriends(): Promise<Friend[]> {
   const rows = unwrap(await supabase.rpc('list_my_friends'))
   return rows.map((row) => ({
     id: row.friend_id,
@@ -307,24 +317,36 @@ export async function findProfileByUsername(username: string): Promise<PublicPro
  * lien / QR code, nécessaire si la personne n'accepte les demandes que par lien.
  */
 export async function sendFriendRequest(username: string, inviteToken?: string | null): Promise<SendFriendRequestResult> {
-  return unwrap(
-    await supabase.rpc('send_friend_request', { p_username: username, p_invite_token: inviteToken ?? null }),
-  )
+  try {
+    return unwrap(
+      await supabase.rpc('send_friend_request', { p_username: username, p_invite_token: inviteToken ?? null }),
+    )
+  } finally {
+    friendsChanged()
+  }
 }
 
 /** Accepte une demande reçue ; `allowAutoSearch` : cet ami peut me chercher sans demander. */
 export async function acceptFriendRequest(friendshipId: string, allowAutoSearch: boolean): Promise<void> {
-  unwrap(
-    await supabase.rpc('accept_friend_request', {
-      p_friendship_id: friendshipId,
-      p_allow_auto_search: allowAutoSearch,
-    }),
-  )
+  try {
+    unwrap(
+      await supabase.rpc('accept_friend_request', {
+        p_friendship_id: friendshipId,
+        p_allow_auto_search: allowAutoSearch,
+      }),
+    )
+  } finally {
+    friendsChanged()
+  }
 }
 
 /** Refus discret : l'envoyeur n'est pas prévenu. */
 export async function declineFriendRequest(friendshipId: string): Promise<void> {
-  unwrap(await supabase.rpc('decline_friend_request', { p_friendship_id: friendshipId }))
+  try {
+    unwrap(await supabase.rpc('decline_friend_request', { p_friendship_id: friendshipId }))
+  } finally {
+    friendsChanged()
+  }
 }
 
 /** Jeton d'invitation (lien / QR code), réutilisable 7 jours. */
@@ -334,21 +356,37 @@ export async function createFriendInvite(): Promise<string> {
 
 /** « Cet ami peut me chercher sans demander » (mes réglages uniquement). */
 export async function setFriendAutoSearch(friendId: string, allow: boolean): Promise<void> {
-  unwrap(await supabase.rpc('set_friend_auto_search', { p_friend_id: friendId, p_allow: allow }))
+  try {
+    unwrap(await supabase.rpc('set_friend_auto_search', { p_friend_id: friendId, p_allow: allow }))
+  } finally {
+    friendsChanged()
+  }
 }
 
 /** Bloque : supprime l'amitié, termine les recherches, plus aucune demande possible. */
 export async function blockUser(userId: string): Promise<void> {
-  unwrap(await supabase.rpc('block_user', { p_user_id: userId }))
+  try {
+    unwrap(await supabase.rpc('block_user', { p_user_id: userId }))
+  } finally {
+    friendsChanged()
+  }
 }
 
 export async function unblockUser(userId: string): Promise<void> {
-  unwrap(await supabase.rpc('unblock_user', { p_user_id: userId }))
+  try {
+    unwrap(await supabase.rpc('unblock_user', { p_user_id: userId }))
+  } finally {
+    friendsChanged()
+  }
 }
 
 /** Retire un ami (ou annule une demande) et ferme toute recherche ouverte avec lui. */
 export async function removeFriend(friendId: string): Promise<void> {
-  unwrap(await supabase.rpc('remove_friend', { p_friend_id: friendId }))
+  try {
+    unwrap(await supabase.rpc('remove_friend', { p_friend_id: friendId }))
+  } finally {
+    friendsChanged()
+  }
 }
 
 // -----------------------------------------------------------------------------
@@ -372,7 +410,11 @@ export async function refuseSearch(sessionId: string): Promise<SearchSessionRow>
 
 /** « On s'est retrouvés » : termine la session et compte une retrouvaille (une seule fois). */
 export async function markFound(sessionId: string): Promise<SearchSessionRow> {
-  return unwrap(await supabase.rpc('mark_found', { p_session_id: sessionId }))
+  try {
+    return unwrap(await supabase.rpc('mark_found', { p_session_id: sessionId }))
+  } finally {
+    friendsChanged()
+  }
 }
 
 /**
@@ -462,12 +504,16 @@ export async function updateAvatarConfig(userId: string, config: unknown): Promi
 // -----------------------------------------------------------------------------
 
 export async function getMySettings(userId: string): Promise<UserSettingsRow> {
-  return unwrap(await supabase.from('user_settings').select('*').eq('user_id', userId).single())
+  return cachedQuery(`settings:${userId}`, async () => unwrap(await supabase.from('user_settings').select('*').eq('user_id', userId).single()))
 }
 
 /** Enregistre immédiatement un ou plusieurs réglages ; renvoie la ligne à jour. */
 export async function updateMySettings(userId: string, patch: UserSettingsUpdate): Promise<UserSettingsRow> {
-  return unwrap(await supabase.from('user_settings').update(patch).eq('user_id', userId).select('*').single())
+  try {
+    return unwrap(await supabase.from('user_settings').update(patch).eq('user_id', userId).select('*').single())
+  } finally {
+    invalidateQueries('settings')
+  }
 }
 
 // -----------------------------------------------------------------------------

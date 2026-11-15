@@ -14,7 +14,29 @@ function toError(err: unknown): Error {
 async function fetchProfile(userId: string): Promise<ProfileRow> {
   const { data, error } = await supabase.from('profiles').select('*').eq('id', userId).single()
   if (error) throw new Error(`Lecture du profil impossible : ${error.message}`)
+  rememberProfile(data)
   return data
+}
+
+// Dernier profil connu, sur l'appareil : l'appli s'affiche tout de suite au lancement
+// (et hors connexion), puis se met à jour dès que le serveur répond.
+const profileKey = (userId: string) => `findly:profile:${userId}`
+
+function rememberProfile(profile: ProfileRow) {
+  try {
+    localStorage.setItem(profileKey(profile.id), JSON.stringify(profile))
+  } catch {
+    // stockage plein ou indisponible
+  }
+}
+
+function cachedProfile(userId: string): ProfileRow | null {
+  try {
+    const profile = JSON.parse(localStorage.getItem(profileKey(userId)) ?? 'null') as ProfileRow | null
+    return profile?.id === userId ? profile : null
+  } catch {
+    return null
+  }
 }
 
 /**
@@ -26,12 +48,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const currentUserId = useRef<string | null>(null)
 
   const load = useCallback(async (user: User) => {
+    const switching = currentUserId.current !== user.id
     currentUserId.current = user.id
+    const known = cachedProfile(user.id)
+    if (known && switching) setState({ status: 'ready', user, profile: known, error: null })
     try {
       const profile = await fetchProfile(user.id)
       if (currentUserId.current === user.id) setState({ status: 'ready', user, profile, error: null })
     } catch (err) {
-      if (currentUserId.current === user.id) setState({ status: 'error', user, profile: null, error: toError(err) })
+      // Réseau coupé alors que le dernier profil connu est affiché : on le garde.
+      const offline = !navigator.onLine || (err instanceof Error && /fetch|network/i.test(err.message))
+      if (currentUserId.current === user.id && !(known && offline)) setState({ status: 'error', user, profile: null, error: toError(err) })
     }
   }, [])
 
