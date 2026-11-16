@@ -73,7 +73,7 @@ export default function App() {
     <div className={ui.shell}>
       <nav className={ui.nav} aria-label="Findly Pro">
         <span className={ui.brand}>
-          <img src="/mark.svg" alt="" width={24} height={30} className={ui.brandMark} />
+          <img src="/mark.svg" alt="" width={30} height={30} className={ui.brandMark} />
           Findly <span className={ui.brandTag}>Pro</span>
         </span>
         {NAV.map((n) => (

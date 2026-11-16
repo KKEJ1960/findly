@@ -1,0 +1,5 @@
+<!-- Symbole Findly Pro : l'épingle de Findly, une étoile dans la tête (« mis en avant »). Fond transparent. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <path d="M256 448 C 222 398 132 330 132 222 A124 124 0 1 1 380 222 C 380 330 290 398 256 448 Z" fill="#121110"/>
+  <path d="M256 152 C 262 196 276 210 320 216 C 276 222 262 236 256 280 C 250 236 236 222 192 216 C 236 210 250 196 256 152 Z" fill="#FF5A1F"/>
+</svg>

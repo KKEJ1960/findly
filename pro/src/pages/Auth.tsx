@@ -117,7 +117,7 @@ export default function Auth() {
     <div className={styles.page}>
       <section className={styles.pitch}>
         <p className={styles.logo}>
-          <img src="/mark.svg" alt="" width={28} height={35} />
+          <img src="/mark.svg" alt="" width={34} height={34} />
           Findly <span>Pro</span>
         </p>
         <h1 className={styles.headline}>

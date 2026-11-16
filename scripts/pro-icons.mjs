@@ -1,24 +1,33 @@
-// Icônes de Findly Pro à partir de pro/brand/mark.svg : node scripts/pro-icons.mjs
+// Icônes de Findly Pro : node scripts/pro-icons.mjs
+// Symbole (pro/brand/symbol.svg) posé sur une tuile orange en dégradé.
 // sharp est une dépendance de développement du dépôt.
 import sharp from 'sharp'
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 
-const mark = readFileSync('pro/brand/mark.svg')
-const BG = { r: 18, g: 17, b: 16, alpha: 1 }
+const symbol = readFileSync('pro/brand/symbol.svg', 'utf8')
+const inner = symbol.slice(symbol.indexOf('<path'), symbol.lastIndexOf('</svg>'))
 
-/** Le logo sur fond sombre ; `scale` : part de l'icône occupée (zone sûre des icônes « maskable »). */
-async function icon(size, scale, file) {
-  const inner = Math.round(size * scale)
-  const logo = await sharp(mark, { density: 300 }).resize(inner, inner).png().toBuffer()
-  await sharp({ create: { width: size, height: size, channels: 4, background: BG } })
-    .composite([{ input: logo, gravity: 'centre' }])
-    .png()
-    .toFile(`pro/public/${file}`)
+/** La tuile : `radius` arrondi (0 = carré plein, pour les icônes « maskable »), `scale` taille du symbole. */
+function tile(radius, scale) {
+  const s = 512 * scale
+  const o = (512 - s) / 2
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF7A3D"/><stop offset="1" stop-color="#E8430F"/></linearGradient></defs>
+  <rect width="512" height="512" rx="${radius}" fill="url(#g)"/>
+  <g transform="translate(${o} ${o + s * 0.02}) scale(${scale})">${inner}</g>
+</svg>`
+}
+
+async function png(svg, size, file) {
+  await sharp(Buffer.from(svg), { density: 300 }).resize(size, size).png().toFile(`pro/public/${file}`)
   console.log(`✅ ${file}`)
 }
 
-await icon(512, 0.9, 'pwa-512x512.png')
-await icon(192, 0.9, 'pwa-192x192.png')
-await icon(512, 0.68, 'maskable-512x512.png')
-await icon(180, 0.84, 'apple-touch-icon-180x180.png')
-await icon(64, 0.98, 'favicon-64x64.png')
+// Logo dans l'appli (menu, connexion) : tuile arrondie.
+writeFileSync('pro/public/mark.svg', tile(116, 1.02))
+writeFileSync('pro/brand/mark.svg', tile(116, 1.02))
+await png(tile(0, 1.02), 512, 'pwa-512x512.png')
+await png(tile(0, 1.02), 192, 'pwa-192x192.png')
+await png(tile(0, 0.8), 512, 'maskable-512x512.png')
+await png(tile(0, 1.02), 180, 'apple-touch-icon-180x180.png')
+await png(tile(112, 1.1), 64, 'favicon-64x64.png')

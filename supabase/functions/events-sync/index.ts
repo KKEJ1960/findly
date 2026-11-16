@@ -9,7 +9,10 @@
 // Synchronisation progressive : on reprend là où on s'était arrêté (« mis à jour depuis »),
 // en s'arrêtant avant la limite de temps de la fonction.
 //
-// Secrets : OPENAGENDA_KEY, PUSH_WEBHOOK_SECRET ; optionnel : OPENAGENDA_AGENDAS.
+// Recherche globale limitée à une zone (rectangle « sud,ouest,nord,est ») pour ne pas remplir la base :
+// Île-de-France par défaut, OPENAGENDA_ZONE pour la changer, OPENAGENDA_ZONE=france pour tout prendre.
+//
+// Secrets : OPENAGENDA_KEY, PUSH_WEBHOOK_SECRET ; optionnels : OPENAGENDA_AGENDAS, OPENAGENDA_ZONE.
 // SUPABASE_URL et SUPABASE_SERVICE_ROLE_KEY sont fournis automatiquement.
 // verify_jwt = false (config.toml) : seul l'appel de la base (secret partagé) est accepté.
 // =============================================================================
@@ -31,9 +34,19 @@ const OA_KEY = Deno.env.get("OPENAGENDA_KEY")?.trim() ?? "";
 const OA_AGENDAS = (Deno.env.get("OPENAGENDA_AGENDAS") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 const OA_BASE = "https://api.openagenda.com/v2";
 
+/** Zone de la recherche globale : Île-de-France par défaut (sud, ouest, nord, est). */
+const IDF_ZONE = "48.12,1.44,49.24,3.56";
+const OA_ZONE_RAW = (Deno.env.get("OPENAGENDA_ZONE")?.trim() || IDF_ZONE).toLowerCase();
+const OA_ZONE = OA_ZONE_RAW === "france" ? null : OA_ZONE_RAW.split(",").map(Number);
+if (OA_ZONE && (OA_ZONE.length !== 4 || OA_ZONE.some((n) => !Number.isFinite(n)))) {
+  throw new Error("OPENAGENDA_ZONE : « sud,ouest,nord,est » (ex. 48.12,1.44,49.24,3.56) ou « france »");
+}
+/** La zone fait partie de la clé du curseur : quand elle change, la nouvelle zone est lue depuis le début. */
+const ZONE_KEY = OA_ZONE ? OA_ZONE.join("_") : "france";
+
 /** On s'arrête avant la limite de la fonction ; la suite au prochain passage. */
-const TIME_BUDGET_MS = 100_000;
-const PAGE_SIZE = 300;
+const TIME_BUDGET_MS = 60_000;
+const PAGE_SIZE = 100;
 /** À augmenter quand la transformation des événements change (catégories, filtres). */
 const SYNC_VERSION = "v3";
 
@@ -72,7 +85,26 @@ async function upsert(rows: EventRow[], removed: string[]): Promise<void> {
  * Parcourt une liste d'événements triée par date de mise à jour, à partir du curseur.
  * Renvoie le nouveau curseur et le nombre d'événements enregistrés.
  */
-async function syncPath(path: string, since: string | null, deadline: number): Promise<{ cursor: string | null; count: number }> {
+/** Un événement est-il dans la zone choisie ? (OpenAgenda peut ignorer le filtre : on retrie ici.) */
+function inZone(row: EventRow): boolean {
+  if (!OA_ZONE) return true;
+  const [south, west, north, east] = OA_ZONE;
+  return row.lat >= south && row.lat <= north && row.lng >= west && row.lng <= east;
+}
+
+/**
+ * Parcourt une liste triée par date de mise à jour, à partir du curseur `key`.
+ * Le curseur est enregistré après CHAQUE page : si la fonction est coupée (limite de temps
+ * ou de calcul), le passage suivant reprend où on en était au lieu de tout recommencer.
+ */
+async function syncPath(
+  path: string,
+  key: string,
+  deadline: number,
+  extra: Record<string, string> = {},
+  keep: (row: EventRow) => boolean = () => true,
+): Promise<{ cursor: string | null; count: number }> {
+  const since = await readCursor(key);
   let cursor = since;
   let count = 0;
   let after: string[] | null = null;
@@ -83,6 +115,7 @@ async function syncPath(path: string, since: string | null, deadline: number): P
     params.append("relative[]", "upcoming");
     params.set("timings[lte]", until);
     if (since) params.set("updatedAt[gte]", since);
+    for (const [k, v] of Object.entries(extra)) params.set(k, v);
     for (const a of after ?? []) params.append("after[]", a);
     const page = await oaGet(path, params);
     // deno-lint-ignore no-explicit-any
@@ -91,12 +124,13 @@ async function syncPath(path: string, since: string | null, deadline: number): P
     const removed: string[] = [];
     for (const e of events) {
       const row = fromOpenAgenda(e);
-      if (row) rows.push(row);
+      if (row && keep(row)) rows.push(row);
       else if (e?.uid != null) removed.push(String(e.uid));
       if (typeof e?.updatedAt === "string" && (!cursor || e.updatedAt > cursor)) cursor = e.updatedAt;
     }
     await upsert(rows, removed);
     count += rows.length;
+    await writeState(key, cursor, count);
     if (!Array.isArray(page?.after) || events.length === 0) break;
     after = page.after.map(String);
   }
@@ -129,10 +163,19 @@ async function agendaUid(entry: string): Promise<string | null> {
 
 async function syncOpenAgenda(deadline: number): Promise<Record<string, unknown>> {
   try {
-    const key = `openagenda:${SYNC_VERSION}:global`;
-    const r = await syncPath("/events", await readCursor(key), deadline);
+    const key = `openagenda:${SYNC_VERSION}:global:${ZONE_KEY}`;
+    const zone: Record<string, string> = OA_ZONE
+      ? {
+          "geo[southWest][lat]": String(OA_ZONE[0]),
+          "geo[southWest][lng]": String(OA_ZONE[1]),
+          "geo[northEast][lat]": String(OA_ZONE[2]),
+          "geo[northEast][lng]": String(OA_ZONE[3]),
+        }
+      : {};
+    const r = await syncPath("/events", key, deadline, zone, inZone);
     await writeState(key, r.cursor, r.count);
-    return { mode: "global", count: r.count };
+    await writeState("openagenda", null, r.count, null);
+    return { mode: "global", zone: ZONE_KEY, count: r.count };
   } catch (err) {
     if (!(err instanceof Refused) || OA_AGENDAS.length === 0) throw err;
   }
@@ -153,7 +196,7 @@ async function syncOpenAgenda(deadline: number): Promise<Record<string, unknown>
       }
       // Version du tri dans la clé : quand le tri change, tout est retraité une fois.
       const key = `openagenda:${SYNC_VERSION}:${uid}`;
-      const r = await syncPath(`/agendas/${uid}/events`, await readCursor(key), deadline);
+      const r = await syncPath(`/agendas/${uid}/events`, key, deadline);
       await writeState(key, r.cursor, r.count);
       report[entry] = r.count;
       total += r.count;
