@@ -4,22 +4,26 @@ import { call, getToken, logout, onSessionChange, type Overview } from './lib/ap
 import Dashboard from './pages/Dashboard'
 import Login from './pages/Login'
 import Plans from './pages/Plans'
+import Pro from './pages/Pro'
 import Reports from './pages/Reports'
+import Revenue from './pages/Revenue'
 import Tools from './pages/Tools'
 import Users from './pages/Users'
 import ui from './styles/ui.module.css'
 
-export type Tab = 'dashboard' | 'plans' | 'users' | 'reports' | 'tools'
+export type Tab = 'dashboard' | 'plans' | 'users' | 'reports' | 'pro' | 'revenue' | 'tools'
 
-const TABS: { id: Tab; label: string; icon: 'dashboard' | 'plans' | 'users' | 'reports' | 'tools' }[] = [
+const TABS: { id: Tab; label: string; icon: 'dashboard' | 'plans' | 'users' | 'reports' | 'tools' | 'pro' | 'money' }[] = [
   { id: 'dashboard', label: 'Tableau de bord', icon: 'dashboard' },
   { id: 'plans', label: 'Offres gratuites', icon: 'plans' },
   { id: 'users', label: 'Comptes', icon: 'users' },
   { id: 'reports', label: 'Signalements', icon: 'reports' },
+  { id: 'pro', label: 'Annonces Pro', icon: 'pro' },
+  { id: 'revenue', label: 'Revenus', icon: 'money' },
   { id: 'tools', label: 'Dépannage', icon: 'tools' },
 ]
 
-const SHORT: Record<Tab, string> = { dashboard: 'Accueil', plans: 'Offres', users: 'Comptes', reports: 'Signal.', tools: 'Dépannage' }
+const SHORT: Record<Tab, string> = { dashboard: 'Accueil', plans: 'Offres', users: 'Comptes', reports: 'Signal.', pro: 'Annonces', revenue: 'Revenus', tools: 'Outils' }
 
 const tabFromHash = (): Tab => {
   const h = window.location.hash.slice(1) as Tab
@@ -88,6 +92,8 @@ export default function App() {
         {tab === 'plans' && <Plans onGo={go} />}
         {tab === 'users' && <Users />}
         {tab === 'reports' && <Reports />}
+        {tab === 'pro' && <Pro />}
+        {tab === 'revenue' && <Revenue />}
         {tab === 'tools' && <Tools />}
       </main>
     </div>

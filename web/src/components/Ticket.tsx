@@ -1,13 +1,14 @@
+import { useEffect, useRef } from 'react'
 import { Link } from 'react-router'
 import { formatDistance } from '../lib/geo'
-import { categoryOf, dateParts, dayOf, statusNote, timeOf, type EventRow } from '../lib/events'
+import { categoryOf, dateParts, dayOf, isSponsored, statusNote, timeOf, trackSponsored, type EventRow } from '../lib/events'
 import type { PlaceIconName } from '../lib/database.types'
 import { Fanion } from './Fanion'
 import { Poster } from './Poster'
 import styles from './Ticket.module.css'
 
 type Props = {
-  event: EventRow
+  event: EventRow & { sponsored?: boolean }
   now: Date
   /** Le fanion à côté duquel ça se passe. */
   place?: { name: string; icon: PlaceIconName; color: string; distance: number }
@@ -25,11 +26,31 @@ export function Ticket({ event, now, place, distance, compact = false }: Props) 
   const day = dayOf(event, now)
   const note = statusNote(event)
   const live = day.key === 'live'
+  const sponsored = isSponsored(event)
+  const ref = useRef<HTMLAnchorElement>(null)
+
+  // Annonce sponsorisée vraiment vue (à moitié à l'écran) : une vue pour l'entreprise.
+  useEffect(() => {
+    const el = ref.current
+    if (!sponsored || !el || typeof IntersectionObserver === 'undefined') return
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          trackSponsored(event.id, 'view')
+          io.disconnect()
+        }
+      },
+      { threshold: 0.5 },
+    )
+    io.observe(el)
+    return () => io.disconnect()
+  }, [sponsored, event.id])
+
   return (
-    <Link to={`/sortir/${event.id}`} className={`${styles.ticket} ${compact ? styles.compact : ''}`}>
+    <Link ref={ref} to={`/sortir/${event.id}`} className={`${styles.ticket} ${compact ? styles.compact : ''} ${sponsored ? styles.sponsoredTicket : ''}`}>
       <span className={styles.top}>
         <Poster event={event} size={compact ? 'sm' : 'md'} className={styles.poster} />
-        {live && <span className={styles.live}>En ce moment</span>}
+        {sponsored ? <span className={styles.sponsored}>Sponsorisé</span> : live && <span className={styles.live}>En ce moment</span>}
         {event.is_free && <span className={styles.free}>Gratuit</span>}
       </span>
 

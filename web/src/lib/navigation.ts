@@ -33,8 +33,10 @@ export type Snap = {
 /**
  * Point le plus proche sur l'itinéraire (projection locale, précise à l'échelle d'une ville).
  * `hint` : dernier tronçon connu, pour ne pas « sauter » sur une portion parallèle déjà passée.
+ * `ahead` : on ne cherche pas plus loin que ça devant le dernier tronçon connu (m) : un GPS
+ * imprécis ne nous téléporte pas sur une rue parallèle 300 m plus loin (mauvais virage annoncé).
  */
-export function snapToTrack(track: Track, p: LatLng, hint = 0): Snap | null {
+export function snapToTrack(track: Track, p: LatLng, hint = 0, ahead = Infinity): Snap | null {
   const n = track.points.length
   if (n === 0) return null
   if (n === 1) return { point: track.points[0]!, along: 0, segment: 0, offset: distanceMeters(p, track.points[0]!), bearing: 0 }
@@ -42,7 +44,10 @@ export function snapToTrack(track: Track, p: LatLng, hint = 0): Snap | null {
   const toXY = (q: LatLng) => [(q.lng - p.lng) * 111_320 * k, (q.lat - p.lat) * 110_540] as const
   let best: Snap | null = null
   let bestScore = Infinity
+  // Mesuré depuis la fin du tronçon connu : on peut toujours passer au suivant, même après une longue ligne droite.
+  const limit = (track.cum[Math.min(hint + 1, n - 1)] ?? 0) + ahead
   for (let i = 0; i < n - 1; i++) {
+    if (i > hint && track.cum[i]! > limit) break
     const a = track.points[i]!
     const b = track.points[i + 1]!
     const [ax, ay] = toXY(a)
@@ -146,6 +151,18 @@ export function announceThresholds(mode: RoutedMode): [number, number, number] {
   return [120, 35, 10]
 }
 
+/** Portée de recherche devant moi (m) entre deux mesures, selon le mode et la précision. */
+export function snapAhead(mode: RoutedMode, accuracy: number): number {
+  const base = mode === 'car' ? 300 : mode === 'bike' ? 150 : 80
+  return base + Math.min(accuracy, 60) * 2
+}
+
+/** Écart entre deux caps (0 à 180°). */
+export function angleBetween(a: number, b: number): number {
+  const d = Math.abs((((a - b) % 360) + 360) % 360)
+  return d > 180 ? 360 - d : d
+}
+
 /** Écart au-delà duquel on est hors itinéraire. */
 export function offRouteLimit(mode: RoutedMode, accuracy: number): number {
   const base = mode === 'car' ? 50 : mode === 'bike' ? 35 : 25
@@ -160,4 +177,19 @@ export function zoomForSpeed(speed: number | null, mode: RoutedMode): number {
   if (s > 6) return 16.3
   if (s > 2.5) return 16.8
   return 17.2
+}
+
+/**
+ * Ce qu'il reste à parcourir : de ma position (calée sur la rue) jusqu'à l'arrivée.
+ * La partie déjà faite disparaît de la carte, comme sur les GPS.
+ */
+export function remainingLine(line: [number, number][], snap: Snap): [number, number][] {
+  return [[snap.point.lng, snap.point.lat], ...line.slice(snap.segment + 1)]
+}
+
+/** Itinéraire affiché pendant le guidage : seulement la partie à venir quand je suis dessus. */
+export function visibleRoute(geometry: [number, number][][], snap: Snap | null, onRoute: boolean): [number, number][][] {
+  const first = geometry[0]
+  if (!snap || !onRoute || !first || first.length < 2) return geometry
+  return [remainingLine(first, snap), ...geometry.slice(1)]
 }

@@ -10,7 +10,6 @@ import { PageSkeleton } from '../../components/PageSkeleton'
 import { PlaceLastMeter } from '../../components/PlaceLastMeter'
 import { TransitPlanView } from '../../components/TransitPlanView'
 import { Sheet } from '../../components/Sheet'
-import { useCompass } from '../../hooks/useCompass'
 import { DESKTOP_QUERY, useMediaQuery } from '../../hooks/useMediaQuery'
 import { useMySettings } from '../../hooks/useMySettings'
 import { usePosition } from '../../hooks/usePosition'
@@ -19,7 +18,7 @@ import { useNavigation } from '../../hooks/useNavigation'
 import { useRoute } from '../../hooks/useRoute'
 import { useTransitPlan } from '../../hooks/useTransitPlan'
 import { useWakeLock } from '../../hooks/useWakeLock'
-import { maneuverText, nextManeuver, buildTrack, snapToTrack } from '../../lib/navigation'
+import { visibleRoute } from '../../lib/navigation'
 import { distanceMeters, formatDistance, formatDuration, isInIleDeFrance } from '../../lib/geo'
 import { getPlace, recordVisit, type Place } from '../../lib/places'
 import { MODE_LABEL, navigationLinks, ROUTE_ERROR_TEXT, type RoutedMode } from '../../lib/route'
@@ -82,7 +81,6 @@ function Guide({ place }: { place: Place }) {
   const [navigating, setNavigating] = useState(false)
   const [voiceOn, setVoiceOn] = useState(true)
   const [reroute, setReroute] = useState(0)
-  const compass = useCompass()
   // Transports en commun : trajet vivant (temps réel, recalculé en avançant) ; autres modes : itinéraire classique.
   const transitMode = effectiveMode === 'transit'
   const routeEnabled = !!fix && arrived === null && (distance ?? 0) >= LAST_METER_IN_M
@@ -99,7 +97,6 @@ function Guide({ place }: { place: Place }) {
     mode: effectiveMode,
     destination: 'à ton fanion',
     voice: navigating && voiceOn && (settings?.sound_enabled ?? true),
-    compassHeading: compass.heading,
     onReroute: () => setReroute((r) => r + 1),
   })
   const screenOn = useWakeLock(navigating)
@@ -110,13 +107,8 @@ function Guide({ place }: { place: Place }) {
   const start = () => {
     // Pendant le toucher : son, voix et boussole (iPhone) sont débloqués ici.
     unlockAudio()
-    if (compass.status === 'needs-permission') void compass.enable()
-    if (route.result && fix && (settings?.sound_enabled ?? true)) {
-      const track = buildTrack(route.result.geometry[0] ?? [])
-      const snap = snapToTrack(track, fix)
-      const first = snap && route.result.steps ? nextManeuver(route.result.steps, track, snap) : null
-      speak(`C’est parti !${first ? ` ${maneuverText(first.step, 'à ton fanion')}.` : ''}`)
-    }
+    // La suite (« Suis la ligne orange… dans 200 mètres, tourne à gauche ») est dite à la suite par le guidage.
+    if (route.result && (settings?.sound_enabled ?? true)) speak('C’est parti !')
     setNavigating(true)
   }
   const quit = () => {
@@ -252,7 +244,8 @@ function Guide({ place }: { place: Place }) {
 
   // Sans réseau (ou sans itinéraire) : ligne droite vers le fanion, en pointillés.
   const birdLine = !route.result && fix && (route.error || !navigator.onLine) ? [[[fix.lng, fix.lat], [place.lng, place.lat]] as [number, number][]] : null
-  const line = route.result?.geometry ?? birdLine
+  // En guidage : la partie déjà parcourue s'efface derrière moi.
+  const line = route.result ? (navigating ? visibleRoute(route.result.geometry, nav.snap, !nav.offRoute) : route.result.geometry) : birdLine
 
   return (
     <div className={search.mapScreen} style={{ ['--map-panel-height' as string]: `${isDesktop ? 0 : panelHeight}px` }}>

@@ -5,6 +5,7 @@ import { EventInviteSheet } from '../../components/EventInviteSheet'
 import { Fanion } from '../../components/Fanion'
 import { ChevronLeftIcon, PinIcon } from '../../components/icons'
 import { PageSkeleton } from '../../components/PageSkeleton'
+import { Sheet } from '../../components/Sheet'
 import { Poster } from '../../components/Poster'
 import { useMyFriends } from '../../hooks/useMyFriends'
 import { useMyPlaces } from '../../hooks/useMyPlaces'
@@ -19,6 +20,11 @@ import {
   dayOf,
   getEvent,
   isCancelled,
+  isSponsored,
+  REPORT_REASONS,
+  reportEvent,
+  trackSponsored,
+  type ReportReason,
   listEventInvites,
   respondEventInvite,
   statusNote,
@@ -99,6 +105,15 @@ function Detail({ event }: { event: EventRow }) {
   const [inviteOpen, setInviteOpen] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [reportOpen, setReportOpen] = useState(false)
+  const [reportReason, setReportReason] = useState<ReportReason | null>(null)
+  const [reportDone, setReportDone] = useState(false)
+  const [sponsored] = useState(() => isSponsored(event))
+
+  // Annonce sponsorisée ouverte : une ouverture pour l'entreprise (anonyme).
+  useEffect(() => {
+    if (sponsored) trackSponsored(event.id, 'click')
+  }, [sponsored, event.id])
 
   const category = categoryOf(event.category)
   const day = dayOf(event, now)
@@ -147,6 +162,7 @@ function Detail({ event }: { event: EventRow }) {
   /** « Y aller » : un fanion à cet endroit (le mien s'il existe déjà), puis le guidage. */
   const go = async () => {
     if (!userId) return
+    if (sponsored) trackSponsored(event.id, 'go')
     setBusy('go')
     setError(null)
     try {
@@ -197,7 +213,10 @@ function Detail({ event }: { event: EventRow }) {
           <span className={styles.bigInfo}>
             <span className={`${styles.when} ${day.key === 'live' ? styles.live : ''}`}>{ended ? 'Terminé' : day.label}</span>
             <h1 className={styles.title}>{event.title}</h1>
-            <span className={styles.kind}>{category.label}</span>
+            <span className={styles.kind}>
+              {category.label}
+              {sponsored && <span className={styles.sponsoredTag}>Sponsorisé</span>}
+            </span>
           </span>
         </div>
 
@@ -308,9 +327,41 @@ function Detail({ event }: { event: EventRow }) {
         )}
         <p className={styles.credits}>
           {attribution(event)}
-          {event.image_credits && event.image_url && ` · Photo : ${event.image_credits}`}
+          {event.image_credits && event.image_url && event.source !== 'pro' && ` · Photo : ${event.image_credits}`}
         </p>
+        <button type="button" className={styles.reportLink} onClick={() => setReportOpen(true)}>
+          {sponsored ? 'Signaler cette annonce' : 'Signaler un problème'}
+        </button>
       </div>
+
+      <Sheet open={reportOpen} title={reportDone ? 'Merci !' : 'Qu’est-ce qui ne va pas ?'} onClose={() => setReportOpen(false)}>
+        {reportDone ? (
+          <p className={styles.reportThanks}>On regarde ça très vite. Les annonces trompeuses sont retirées de Findly.</p>
+        ) : (
+          <div className={styles.reportList}>
+            {REPORT_REASONS.map((r) => (
+              <button key={r.id} type="button" aria-pressed={reportReason === r.id} onClick={() => setReportReason(r.id)}>
+                {r.label}
+              </button>
+            ))}
+            <button
+              type="button"
+              className={`${ui.primary} ${ui.full}`}
+              disabled={!reportReason || busy !== null}
+              onClick={() => {
+                if (!reportReason) return
+                setBusy('report')
+                reportEvent(event.id, reportReason)
+                  .then(() => setReportDone(true))
+                  .catch(() => setError('Signalement impossible. Réessaie.'))
+                  .finally(() => setBusy(null))
+              }}
+            >
+              Envoyer
+            </button>
+          </div>
+        )}
+      </Sheet>
 
       <EventInviteSheet
         key={inviteOpen ? 'open' : 'closed'}
@@ -319,7 +370,10 @@ function Detail({ event }: { event: EventRow }) {
         userId={userId}
         sent={sent}
         onClose={() => setInviteOpen(false)}
-        onSent={loadInvites}
+        onSent={() => {
+          if (sponsored) trackSponsored(event.id, 'invite')
+          loadInvites()
+        }}
       />
     </main>
   )

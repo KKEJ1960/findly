@@ -431,6 +431,14 @@ verify_jwt = false
 [functions.events-sync]
 verify_jwt = false
 
+# Findly Pro : appelée par l'app des entreprises avec leur jeton (vérifié).
+[functions.pro]
+verify_jwt = true
+
+# Paiements : appelée UNIQUEMENT par Stripe (signature vérifiée dans la fonction).
+[functions.stripe-webhook]
+verify_jwt = false
+
 # Administration : la session de l'administrateur est vérifiée DANS la fonction
 # (mot de passe → jeton signé). Aucun compte Supabase n'est utilisé.
 [functions.admin]

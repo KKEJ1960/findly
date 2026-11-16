@@ -1,0 +1,87 @@
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.search {
+  position: relative;
+}
+
+.input {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg);
+  font-weight: 600;
+}
+
+.input:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.results {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  left: 0;
+  z-index: 5;
+  margin: 0;
+  padding: 6px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  list-style: none;
+}
+
+.results button {
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--text);
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.results button:hover,
+.results button:focus-visible {
+  background: var(--surface-2);
+}
+
+.map {
+  height: 280px;
+  overflow: hidden;
+  border-radius: 18px;
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* L'épingle : une goutte orange (l'élément extérieur est positionné par la carte). */
+.pinWrap {
+  width: 34px;
+  height: 40px;
+  cursor: grab;
+}
+
+.pin {
+  width: 34px;
+  height: 34px;
+  border: 3px solid #fff;
+  border-radius: 50% 50% 50% 0;
+  background: var(--accent);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+  transform: rotate(-45deg);
+  cursor: grab;
+}

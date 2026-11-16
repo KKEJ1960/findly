@@ -76,6 +76,8 @@ check(push.buildMessages({ type: 'UPDATE', table: 'event_invites', record: { ...
 const match = { user_id: 'u1', event_id: 'e2', place_id: 'p1', place_name: 'Chez Mamie', title: 'Fête des voisins', starts_at: '2026-11-21T16:00:00Z' }
 const [m3] = push.buildMessages({ type: 'INSERT', table: 'event_matches', record: match, old_record: null }, names)
 check(m3.title === 'Ça bouge à Chez Mamie' && m3.setting === 'notify_events' && m3.url === '/sortir/e2', 'événement près d’un fanion', m3.body)
+const [m4] = push.buildMessages({ type: 'INSERT', table: 'event_matches', record: { ...match, sponsored: true }, old_record: null }, names)
+check(m4.title === 'Sponsorisé · près de Chez Mamie', 'annonce payée : « Sponsorisé » dans la notification', m4.title)
 check(!push.shouldSend(m3, { notify_events: false }) && push.shouldSend(m3, {}), 'réglage « Événements près de mes lieux » respecté')
 check(push.whenText('2026-11-20T19:30:00Z', new Date('2026-11-20T10:00:00Z')) === 'ce soir 20:30', 'heure de Paris : « ce soir 20:30 »', push.whenText('2026-11-20T19:30:00Z', new Date('2026-11-20T10:00:00Z')))
 check(push.whenText('2026-11-21T09:00:00Z', new Date('2026-11-20T10:00:00Z')) === 'demain 10:00', '« demain 10:00 »')

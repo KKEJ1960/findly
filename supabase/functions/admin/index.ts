@@ -12,14 +12,15 @@
 //   - les fonctions SQL admin_* ne sont exécutables qu'avec la clé de service (ici) ;
 //   - aucune position ni coordonnée de lieu n'est renvoyée ; aucun secret dans les journaux.
 //
-// Fichiers à déployer ensemble : index.ts, auth.ts (+ ../place-photo/logic.ts, importé).
-// Secrets : ADMIN_LOGIN, ADMIN_PASSWORD_HASH, ADMIN_SESSION_SECRET, CLOUDINARY_*.
+// Fichiers à déployer ensemble : index.ts, auth.ts (+ ../place-photo/logic.ts et ../pro/stripe.ts, importés).
+// Secrets : ADMIN_LOGIN, ADMIN_PASSWORD_HASH, ADMIN_SESSION_SECRET, CLOUDINARY_*, STRIPE_SECRET_KEY (remboursements).
 // SUPABASE_URL et SUPABASE_SERVICE_ROLE_KEY sont fournis automatiquement.
 // verify_jwt = false (config.toml) : l'authentification est faite ici.
 // =============================================================================
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { viewUrls } from "../place-photo/logic.ts";
+import { stripe } from "../pro/stripe.ts";
 import { clearFailures, createSession, isLocked, recordFailure, safeEqual, verifyPassword, verifySession } from "./auth.ts";
 
 function requireEnv(name: string): string {
@@ -34,6 +35,7 @@ const SESSION_SECRET = requireEnv("ADMIN_SESSION_SECRET");
 const CLOUD_NAME = Deno.env.get("CLOUDINARY_CLOUD_NAME")?.trim() ?? "";
 const CLOUD_KEY = Deno.env.get("CLOUDINARY_API_KEY")?.trim() ?? "";
 const CLOUD_SECRET = Deno.env.get("CLOUDINARY_API_SECRET")?.trim() ?? "";
+const STRIPE_KEY = Deno.env.get("STRIPE_SECRET_KEY")?.trim() ?? "";
 
 const db = createClient(requireEnv("SUPABASE_URL"), requireEnv("SUPABASE_SERVICE_ROLE_KEY"), {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -166,6 +168,69 @@ async function handle(action: string, body: Record<string, unknown>): Promise<un
         p_photos_enabled: body.photosEnabled !== false,
         p_routes_enabled: body.routesEnabled !== false,
       });
+    // ---------------------------------------------------------------- Findly Pro
+    case "pro_queue":
+      return rpc("admin_pro_queue");
+    case "pro_review": {
+      const result = await rpc<{ published: string | null; refund: { payment_id: string; payment_intent: string | null } | null }>(
+        "admin_review_business_event",
+        { p_id: uuid(body.id), p_approve: body.approve === true, p_reason: typeof body.reason === "string" ? body.reason : null },
+      );
+      // Refus d'une annonce payée à l'unité : remboursement automatique.
+      let refunded = false;
+      if (result.refund?.payment_intent && STRIPE_KEY) {
+        try {
+          const refund = await stripe(STRIPE_KEY, "POST", "/refunds", { payment_intent: result.refund.payment_intent });
+          const { data: original } = await db.from("payments").select("*").eq("id", result.refund.payment_id).single();
+          await db.from("payments").update({ status: "refunded" }).eq("id", result.refund.payment_id);
+          await db.from("payments").insert({
+            business_id: original.business_id,
+            business_name: original.business_name,
+            amount_cents: refund.amount ?? original.amount_cents,
+            currency: original.currency,
+            kind: "refund",
+            plan_id: original.plan_id,
+            business_event_id: original.business_event_id,
+            status: "paid",
+            stripe_payment_intent: result.refund.payment_intent,
+            livemode: !!refund.livemode,
+          });
+          refunded = true;
+        } catch (err) {
+          console.error(`[admin] remboursement impossible : ${err instanceof Error ? err.message : "erreur"}`);
+        }
+      }
+      return { published: result.published, refunded, refundPending: !!result.refund && !refunded };
+    }
+    case "pro_reports":
+      return rpc("admin_resolve_event_reports", { p_event_id: uuid(body.eventId), p_remove: body.remove === true });
+    case "pro_businesses":
+      return rpc("admin_list_businesses");
+    case "pro_business_status":
+      return rpc("admin_set_business_status", {
+        p_id: uuid(body.id),
+        p_suspend: body.suspend === true,
+        p_reason: typeof body.reason === "string" ? body.reason : null,
+      });
+    case "revenue":
+      return rpc("admin_revenue");
+    case "update_plan": {
+      const int = (v: unknown, min: number, max: number) => {
+        const n = Number(v);
+        if (!Number.isInteger(n) || n < min || n > max) throw new Failure(400, "invalid_request");
+        return n;
+      };
+      if (!["decouverte", "pro", "premium"].includes(String(body.id))) throw new Failure(400, "invalid_request");
+      return rpc("admin_update_plan", {
+        p_id: body.id,
+        p_price_cents: int(body.priceCents, 100, 100000),
+        p_promos_per_month: body.promosPerMonth === null ? null : int(body.promosPerMonth, 1, 1000),
+        p_duration_days: int(body.durationDays, 1, 90),
+        p_radius_m: int(body.radiusM, 250, 20000),
+        p_notify: body.notify === true,
+        p_active: body.active !== false,
+      });
+    }
     default:
       throw new Failure(400, "invalid_request");
   }

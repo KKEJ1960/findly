@@ -174,12 +174,15 @@ export type EventRow = {
   source_updated_at: string | null
   /** 1 prévu, 2 reporté, 4 repoussé, 5 complet, 6 annulé. */
   status: number
+  /** Annonce d'une entreprise (Findly Pro), « Sponsorisé » jusqu'à cette date. */
+  business_id?: string | null
+  sponsored_until?: string | null
 }
 
-export type EventNearRow = EventRow & { distance_m: number }
+export type EventNearRow = EventRow & { distance_m: number; sponsored?: boolean }
 
 /** Événement à côté d'un de mes fanions (le plus proche). */
-export type EventAtPlaceRow = EventRow & { place_id: string; place_name: string; place_icon: PlaceIconName; place_color: string; distance_m: number }
+export type EventAtPlaceRow = EventRow & { place_id: string; place_name: string; place_icon: PlaceIconName; place_color: string; distance_m: number; sponsored?: boolean }
 
 export type EventInviteRow = {
   id: string
@@ -403,6 +406,14 @@ export type Database = {
       events_at_my_places: {
         Args: { p_from?: string; p_to?: string; p_radius_m?: number; p_limit?: number }
         Returns: EventAtPlaceRow[]
+      }
+      track_sponsored: {
+        Args: { p_event_id: string; p_kind: 'view' | 'click' | 'go' | 'invite' }
+        Returns: undefined
+      }
+      report_event: {
+        Args: { p_event_id: string; p_reason: 'fake' | 'misleading' | 'offensive' | 'cancelled' | 'other'; p_details?: string | null }
+        Returns: undefined
       }
       invite_to_event: {
         Args: { p_event_id: string; p_friend_ids: string[] }

@@ -8,7 +8,6 @@ import { NavigationHud } from '../components/NavigationHud'
 import { TransitPlanView } from '../components/TransitPlanView'
 import { QrCode } from '../components/QrCode'
 import { SignalOverlay } from '../components/SignalOverlay'
-import { useCompass } from '../hooks/useCompass'
 import { DESKTOP_QUERY, useMediaQuery } from '../hooks/useMediaQuery'
 import { useGuidedDistance } from '../hooks/useGuidedDistance'
 import { useNavigation } from '../hooks/useNavigation'
@@ -45,7 +44,7 @@ import {
   ROUTE_ERROR_TEXT,
   type TravelMode,
 } from '../lib/route'
-import { buildTrack, maneuverText, nextManeuver, snapToTrack } from '../lib/navigation'
+import { visibleRoute } from '../lib/navigation'
 import { unlockAudio } from '../lib/sound'
 import { speak, stopSpeaking, voiceSupported } from '../lib/voice'
 import { useSession } from '../session/useSession'
@@ -297,7 +296,6 @@ function Live({ details, now }: { details: SearchDetails; now: number }) {
   // ---------------------------------------------------------------- Guidage pas à pas
   const [navigating, setNavigating] = useState(false)
   const [voiceOn, setVoiceOn] = useState(true)
-  const compass = useCompass()
   const navMode = effectiveMode === 'plane' || effectiveMode === 'transit' ? 'walk' : effectiveMode
   const myFix = sharing.me ? { ...sharing.me, heading: sharing.me.heading ?? null, speed: sharing.me.speed ?? null } : null
   const destination = `près de ${name}`
@@ -308,7 +306,6 @@ function Live({ details, now }: { details: SearchDetails; now: number }) {
     mode: navMode,
     destination,
     voice: navigating && voiceOn && (settings?.sound_enabled ?? true),
-    compassHeading: compass.heading,
     onReroute: () => setReroute((r) => r + 1),
   })
   const screenOn = useWakeLock(navigating)
@@ -317,13 +314,8 @@ function Live({ details, now }: { details: SearchDetails; now: number }) {
     !!route.result?.steps?.length && effectiveMode !== 'transit' && effectiveMode !== 'plane' && !sharing.longDistance && !!peerPos
   const startNav = () => {
     unlockAudio() // pendant le toucher : son, voix et boussole débloqués (iPhone)
-    if (compass.status === 'needs-permission') void compass.enable()
-    if (route.result && sharing.me && (settings?.sound_enabled ?? true)) {
-      const track = buildTrack(route.result.geometry[0] ?? [])
-      const snap = snapToTrack(track, sharing.me)
-      const first = snap && route.result.steps ? nextManeuver(route.result.steps, track, snap) : null
-      speak(`C’est parti, direction ${name} !${first ? ` ${maneuverText(first.step, destination)}.` : ''}`)
-    }
+    // La suite (« Suis la ligne orange… dans 200 mètres, tourne à gauche ») est dite à la suite par le guidage.
+    if (route.result && (settings?.sound_enabled ?? true)) speak(`C’est parti, direction ${name} !`)
     setNavigating(true)
   }
   const quitNav = () => {
@@ -371,7 +363,14 @@ function Live({ details, now }: { details: SearchDetails; now: number }) {
   if (sharing.stopped) return <Ended details={details} />
 
   const me = session.status === 'ready' ? session.profile : null
-  const line = plane ? [greatCircle(sharing.me!, peerPos!)] : (route.result?.geometry ?? null)
+  // En guidage : la partie déjà parcourue s'efface derrière moi.
+  const line = plane
+    ? [greatCircle(sharing.me!, peerPos!)]
+    : route.result
+      ? navigating
+        ? visibleRoute(route.result.geometry, nav.snap, !nav.offRoute)
+        : route.result.geometry
+      : null
   const remaining = new Date(expires_at).getTime() - now
   const links = peerPos ? navigationLinks(peerPos, effectiveMode) : null
 

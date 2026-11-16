@@ -1,0 +1,363 @@
+/* =============================================================================
+   Findly Pro : la charpente (navigation, cartes, boutons, champs).
+   ============================================================================= */
+.shell {
+  min-height: 100dvh;
+  padding-bottom: calc(env(safe-area-inset-bottom) + 84px);
+}
+
+.nav {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 6px 8px calc(env(safe-area-inset-bottom) + 6px);
+  border-top: 1px solid var(--border);
+  background: rgba(18, 17, 16, 0.94);
+  backdrop-filter: blur(10px);
+}
+
+.brand {
+  display: none;
+}
+
+.navItem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 8px 2px;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.navItem[aria-current='page'] {
+  color: var(--accent);
+}
+
+.main {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: calc(env(safe-area-inset-top) + 20px) var(--gutter) 24px;
+}
+
+@media (min-width: 900px) {
+  .shell {
+    display: grid;
+    grid-template-columns: 240px minmax(0, 1fr);
+    padding-bottom: 0;
+  }
+
+  .nav {
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    height: 100dvh;
+    padding: 24px 14px;
+    border-top: 0;
+    border-right: 1px solid var(--border);
+    background: var(--bg);
+  }
+
+  .brand {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    margin: 0 8px 24px;
+    font-family: var(--font-display);
+    font-size: 24px;
+    font-weight: 800;
+  }
+
+  .navItem {
+    flex-direction: row;
+    gap: 12px;
+    padding: 12px 14px;
+    font-size: 15px;
+  }
+
+  .navItem[aria-current='page'] {
+    background: var(--surface);
+  }
+
+  .main {
+    padding-top: 36px;
+  }
+}
+
+.brandTag {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+/* ------------------------------------------------------------------ Titres de page */
+.pageHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+.kicker {
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.title {
+  margin-top: 4px;
+  font-size: clamp(30px, 6vw, 44px);
+  letter-spacing: -0.02em;
+}
+
+.lead {
+  margin-top: 6px;
+  max-width: 56ch;
+  color: var(--muted);
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+/* ------------------------------------------------------------------ Cartes */
+.card {
+  padding: 18px;
+  border-radius: var(--r-card);
+  background: var(--surface);
+}
+
+.cardTitle {
+  font-size: 18px;
+}
+
+.grid2 {
+  display: grid;
+  gap: 14px;
+}
+
+@media (min-width: 720px) {
+  .grid2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.muted {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.small {
+  font-size: 13px;
+}
+
+/* ------------------------------------------------------------------ Boutons */
+.primary,
+.secondary,
+.ghost,
+.danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: var(--r-button);
+  font-weight: 800;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.primary:active {
+  background: var(--accent-press);
+}
+
+.secondary {
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.ghost {
+  min-height: 40px;
+  padding: 0 12px;
+  background: none;
+  color: var(--muted);
+}
+
+.danger {
+  border: 1px solid rgba(255, 77, 106, 0.4);
+  background: none;
+  color: var(--danger);
+}
+
+.primary:disabled,
+.secondary:disabled,
+.danger:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.full {
+  width: 100%;
+}
+
+/* ------------------------------------------------------------------ Champs */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.field small {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.input,
+.textarea,
+.select {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.textarea {
+  min-height: 110px;
+  resize: vertical;
+}
+
+.input:focus,
+.textarea:focus,
+.select:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.error {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(255, 77, 106, 0.14);
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.success {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(62, 224, 176, 0.14);
+  color: var(--success);
+  font-weight: 700;
+}
+
+/* ------------------------------------------------------------------ Pastilles d'état */
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--r-button);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.status::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.status[data-status='approved'] {
+  background: rgba(62, 224, 176, 0.15);
+  color: var(--success);
+}
+
+.status[data-status='pending'] {
+  background: rgba(242, 201, 76, 0.15);
+  color: #f2c94c;
+}
+
+.status[data-status='rejected'] {
+  background: rgba(255, 77, 106, 0.15);
+  color: var(--danger);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-button);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.chip[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.center {
+  display: grid;
+  place-items: center;
+  min-height: 60dvh;
+  color: var(--muted);
+  font-weight: 700;
+}

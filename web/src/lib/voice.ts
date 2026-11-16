@@ -23,11 +23,14 @@ export function voiceSupported(): boolean {
   return typeof speechSynthesis !== 'undefined' && typeof SpeechSynthesisUtterance !== 'undefined'
 }
 
-/** Dit une phrase (remplace celle en cours : on n'accumule jamais de retard). */
-export function speak(text: string): void {
+/**
+ * Dit une phrase. Par défaut elle remplace celle en cours (on n'accumule jamais de retard) ;
+ * `queue` : elle attend la fin de la phrase en cours (« C'est parti ! » puis la suite).
+ */
+export function speak(text: string, { queue = false }: { queue?: boolean } = {}): void {
   if (!voiceSupported()) return
   try {
-    speechSynthesis.cancel()
+    if (!queue) speechSynthesis.cancel()
     const u = new SpeechSynthesisUtterance(text)
     u.lang = 'fr-FR'
     const voice = pickVoice()

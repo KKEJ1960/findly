@@ -56,6 +56,8 @@ export interface EventMatch {
   place_name: string;
   title: string;
   starts_at: string;
+  /** Annonce payée par une entreprise (Findly Pro) : toujours signalée comme telle. */
+  sponsored?: boolean;
 }
 
 export type WebhookPayload =
@@ -422,13 +424,13 @@ export function buildMessages(payload: WebhookPayload, names: Map<string, string
     return [{
       recipientId: m.user_id,
       setting: "notify_events",
-      title: `Ça bouge à ${m.place_name}`,
+      title: m.sponsored ? `Sponsorisé · près de ${m.place_name}` : `Ça bouge à ${m.place_name}`,
       body: `${m.title} · ${whenText(m.starts_at)}`,
       tag: `event-${m.event_id}`,
       url: `/sortir/${m.event_id}`,
       ttl: 12 * 60 * 60,
       urgency: "low",
-      data: { type: "event_match", eventId: m.event_id, placeId: m.place_id },
+      data: { type: m.sponsored ? "event_sponsored" : "event_match", eventId: m.event_id, placeId: m.place_id },
     }];
   }
   return payload.table === "search_sessions"

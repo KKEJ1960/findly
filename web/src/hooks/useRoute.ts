@@ -6,6 +6,8 @@ import { fetchRoute, RouteError, routeAccessKey, type RouteAccess, type RouteErr
 const MOVE_THRESHOLD_M = 100
 /** …et au plus une fois par minute (limite de 60 calculs / heure côté serveur). */
 const MIN_INTERVAL_MS = 60_000
+/** Écart minimal entre deux recalculs demandés par le guidage (hors itinéraire). */
+const REROUTE_GAP_MS = 8_000
 
 type Computed = { from: LatLng; to: LatLng; at: number; result: RouteResult }
 
@@ -28,7 +30,7 @@ export function useRoute(
   to: LatLng | null,
   mode: TravelMode,
   enabled: boolean,
-  /** Guidage : pas de recalcul automatique ; un nouveau `reroute` force un calcul (20 s d'écart au moins). */
+  /** Guidage : pas de recalcul automatique ; un nouveau `reroute` force un calcul (8 s d'écart au moins). */
   options: { auto?: boolean; reroute?: number } = {},
 ): RouteState {
   const accessKey = routeAccessKey(access)
@@ -61,7 +63,14 @@ export function useRoute(
     const previous = byMode.current.get(mode)
     if (previous) {
       setState({ result: previous.result, loading: false, error: null, outsideIdf: false })
-      const forced = reroute !== lastReroute.current && Date.now() - previous.at >= 20_000
+      // Recalcul demandé par le guidage : tout de suite, ou dès que les 8 s depuis le dernier calcul sont passées
+      // (un minuteur relance alors l'effet : la demande n'est jamais perdue).
+      const wait = REROUTE_GAP_MS - (Date.now() - previous.at)
+      const forced = reroute !== lastReroute.current && wait <= 0
+      if (reroute !== lastReroute.current && !forced) {
+        const timer = setTimeout(() => setTick((t) => t + 1), wait)
+        return () => clearTimeout(timer)
+      }
       if (forced) lastReroute.current = reroute
       else {
         if (!auto) return

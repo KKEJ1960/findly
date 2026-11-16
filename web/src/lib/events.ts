@@ -165,8 +165,41 @@ export const isCancelled = (e: Pick<EventRow, 'status'>) => e.status === 6
 export const statusNote = (e: Pick<EventRow, 'status'>): string | null =>
   e.status === 6 ? 'Annulé' : e.status === 5 ? 'Complet' : e.status === 4 ? 'Repoussé' : e.status === 2 ? 'Nouvelle date' : null
 
+// ------------------------------------------------------------------ Annonces (Findly Pro)
+/** Annonce payée par une entreprise, encore mise en avant. */
+export const isSponsored = (e: Pick<EventRow, 'sponsored_until'> & { sponsored?: boolean }) =>
+  e.sponsored === true || (!!e.sponsored_until && Date.parse(e.sponsored_until) > Date.now())
+
+const tracked = new Set<string>()
+
+/** Statistiques de l'annonce pour l'entreprise : une vue, une ouverture… (totaux seulement, anonymes). */
+export function trackSponsored(eventId: string, kind: 'view' | 'click' | 'go' | 'invite') {
+  const key = `${eventId}:${kind}`
+  if (tracked.has(key)) return
+  tracked.add(key)
+  void supabase.rpc('track_sponsored', { p_event_id: eventId, p_kind: kind }).then(
+    () => {},
+    () => {},
+  )
+}
+
+export type ReportReason = 'fake' | 'misleading' | 'offensive' | 'cancelled' | 'other'
+
+export const REPORT_REASONS: { id: ReportReason; label: string }[] = [
+  { id: 'fake', label: 'Fausse annonce, ça n’existe pas' },
+  { id: 'misleading', label: 'Infos trompeuses (prix, date, lieu)' },
+  { id: 'cancelled', label: 'Annulé ou déjà passé' },
+  { id: 'offensive', label: 'Contenu choquant' },
+  { id: 'other', label: 'Autre chose' },
+]
+
+export async function reportEvent(eventId: string, reason: ReportReason, details?: string): Promise<void> {
+  unwrap(await supabase.rpc('report_event', { p_event_id: eventId, p_reason: reason, p_details: details?.trim() || null }))
+}
+
 /** Mention de la source, obligatoire (Licence Ouverte) : organisateur + date de mise à jour. */
 export function attribution(e: Pick<EventRow, 'source' | 'licensor' | 'source_updated_at'>): string {
+  if (e.source === 'pro') return `Annonce de ${e.licensor ?? 'l’organisateur'}, vérifiée par Findly`
   const source = e.source === 'openagenda' ? 'OpenAgenda' : e.source === 'datatourisme' ? 'DATAtourisme' : 'l’organisateur'
   const who = e.licensor ? `${e.licensor} via ${source}` : source
   const when = e.source_updated_at ? ` · mis à jour le ${new Date(e.source_updated_at).toLocaleDateString('fr-FR')}` : ''
