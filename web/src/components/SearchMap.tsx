@@ -10,7 +10,7 @@ import { circlePolygon, type LatLng } from '../lib/geo'
 import { initials } from '../lib/people'
 import { addBuildings, followCamera, NavPuck, setNavStyle, type NavView } from './mapNavigation'
 import styles from './SearchMap.module.css'
-import { stopMarkerElement } from './transitMarkers'
+import { declutterStops, stopMarkerElement } from './transitMarkers'
 import type { TransitStop } from '../lib/transit'
 
 setWorkerUrl(workerUrl)
@@ -252,7 +252,9 @@ export default function SearchMap({ me, peer, line, dashed = false, fitKey, bott
     stopMarkers.current = (stops ?? []).map((stop) =>
       new Marker({ element: stopMarkerElement(stop), anchor: 'bottom' }).setLngLat([stop.lng, stop.lat]).addTo(map),
     )
+    const stopDeclutter = declutterStops(map, stopMarkers.current)
     return () => {
+      stopDeclutter()
       for (const m of stopMarkers.current) m.remove()
       stopMarkers.current = []
     }

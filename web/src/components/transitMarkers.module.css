@@ -83,3 +83,20 @@
   border-radius: 50%;
   background: var(--line);
 }
+
+/* Repère réduit (il en chevauchait un autre) : juste le badge de la ligne, le texte revient en zoomant. */
+.compact .card {
+  padding: 3px;
+  border-radius: 9px;
+}
+
+.compact .role,
+.compact .name {
+  display: none;
+}
+
+/* Plus de place du tout : seul le point de l'arrêt reste, l'étiquette revient en zoomant. */
+.dotOnly .card,
+.dotOnly .tail {
+  visibility: hidden;
+}

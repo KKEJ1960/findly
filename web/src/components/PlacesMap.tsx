@@ -12,7 +12,7 @@ import type { PlaceIconName } from '../lib/places'
 import { fanionMarkerHtml } from './Fanion'
 import { levelTopper } from '../lib/fun'
 import { addBuildings, followCamera, NavPuck, setNavStyle, type NavView } from './mapNavigation'
-import { stopMarkerElement } from './transitMarkers'
+import { declutterStops, stopMarkerElement } from './transitMarkers'
 import type { TransitStop } from '../lib/transit'
 import { MAP_ATTRIBUTION, markerElement, recolorBase, STYLE_URL } from './SearchMap'
 import base from './SearchMap.module.css'
@@ -339,7 +339,9 @@ export default function PlacesMap({ me, meAvatar, places = [], onPick, draft, li
     stopMarkers.current = (stops ?? []).map((stop) =>
       new Marker({ element: stopMarkerElement(stop), anchor: 'bottom' }).setLngLat([stop.lng, stop.lat]).addTo(map),
     )
+    const stopDeclutter = declutterStops(map, stopMarkers.current)
     return () => {
+      stopDeclutter()
       for (const m of stopMarkers.current) m.remove()
       stopMarkers.current = []
     }
