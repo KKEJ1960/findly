@@ -46,6 +46,12 @@ check(row.venue === 'Parc Monceau' && row.city === 'Paris', 'lieu et ville')
 
 check(logic.fromOpenAgenda({ ...sample, attendanceMode: 2 }, NOW) === null, 'événement en ligne uniquement ignoré')
 check(logic.fromOpenAgenda({ ...sample, location: {} }, NOW) === null, 'sans position : ignoré')
+check(logic.fromOpenAgenda({ ...sample, rights: undefined }, NOW) === null, 'sans organisation à citer (licence) : ignoré')
+check(
+  ['Test Villeurbanne', 'test-mapado-sync', 'fcbb2026test2', 'TEST Loiret - Tourinsoft', 'Test synchro'].every(logic.isTestAgenda) &&
+    !['Ville de Paris', 'Contest de danse', 'Attestation', 'Bibliothèques de Toulouse'].some(logic.isTestAgenda),
+  'agendas de test écartés, les vrais gardés',
+)
 check(logic.fromOpenAgenda({ ...sample, timings: [{ begin: iso(-5), end: iso(-4) }] }, NOW) === null, 'terminé : ignoré')
 check(logic.fromOpenAgenda({ ...sample, timings: [{ begin: iso(24 * 40), end: iso(24 * 40 + 2) }] }, NOW) === null, 'au-delà de 31 jours : ignoré')
 check(logic.fromOpenAgenda({ ...sample, removed: true }, NOW) === null, 'retiré : ignoré (et supprimé)')

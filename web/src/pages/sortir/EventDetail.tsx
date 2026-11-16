@@ -291,8 +291,28 @@ function Detail({ event }: { event: EventRow }) {
           </a>
         )}
         <p className={styles.credits}>
-          {attribution(event)}
-          {event.image_credits && event.image_url && event.source !== 'pro' && ` · Photo : ${event.image_credits}`}
+          {event.source === 'pro' ? (
+            attribution(event)
+          ) : (
+            // Licence Ouverte 2.0 : l'organisation qui publie, la date de mise à jour et la licence.
+            <>
+              Source :{' '}
+              {event.licensor && event.licensor_url && /^https?:\/\//i.test(event.licensor_url) ? (
+                <a href={event.licensor_url} target="_blank" rel="noopener noreferrer">
+                  {event.licensor}
+                </a>
+              ) : (
+                (event.licensor ?? 'l’organisateur')
+              )}{' '}
+              via OpenAgenda
+              {event.source_updated_at && ` · mis à jour le ${new Date(event.source_updated_at).toLocaleDateString('fr-FR')}`}
+              {' · '}
+              <a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/" target="_blank" rel="noopener noreferrer">
+                Licence Ouverte
+              </a>
+              {event.image_credits && event.image_url && ` · Photo : ${event.image_credits}`}
+            </>
+          )}
         </p>
         <button type="button" className={styles.reportLink} onClick={() => setReportOpen(true)}>
           {sponsored ? 'Signaler cette annonce' : 'Signaler un problème'}

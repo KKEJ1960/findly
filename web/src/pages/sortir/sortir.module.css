@@ -646,6 +646,12 @@
   line-height: 1.4;
 }
 
+.credits a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 /* ------------------------------------------------------------------ Animations */
 @keyframes kf-wave {
   0%,

@@ -71,6 +71,11 @@ const PROFESSIONAL = words(
     "|r[ée]serv[ée]e?s? aux (?:inscrits|adh[ée]rents|membres|salari[ée]s|entreprises|professionnels|agents)",
 );
 
+/** « Test Villeurbanne », « test-mapado-sync », « fcbb2026test2 »… mais pas « Contest » ni « Attestation ». */
+export function isTestAgenda(name: string): boolean {
+  return /(?:^|[^\p{L}])test(?:[^\p{L}]|$)|\bsynchro\b/iu.test(name);
+}
+
 export function isProfessional(title: string, summary: string): boolean {
   return PROFESSIONAL.test(title) || /(?:^|\s)anim[ée] par (?:l['’]|la |le |les )?(?:adie|bge|cci|cma|bpvf|insee|essec|france travail)/iu.test(summary);
 }
@@ -143,6 +148,10 @@ export function fromOpenAgenda(e: Any, now = Date.now()): EventRow | null {
   if (!title) return null;
   const summary = clean(pickLang(e.description));
   if (isProfessional(title, summary)) return null;
+  // Licence Ouverte : on doit citer l'organisation qui publie. Sans elle (pas de bloc « rights »),
+  // on ne réutilise pas l'événement. Les agendas de test ne sont pas de vraies sorties.
+  const licensor = e.rights?.licensor?.name ? clip(clean(String(e.rights.licensor.name)), 200) : "";
+  if (!licensor || isTestAgenda(licensor)) return null;
   const conditions = clean(pickLang(e.conditions));
   const keywords = Array.isArray(e.keywords?.fr) ? e.keywords.fr.join(" ") : Array.isArray(e.keywords) ? e.keywords.join(" ") : "";
   return {
@@ -164,7 +173,7 @@ export function fromOpenAgenda(e: Any, now = Date.now()): EventRow | null {
     link: typeof e.canonicalUrl === "string" ? e.canonicalUrl : null,
     is_free: guessFree(conditions),
     price_text: conditions ? clip(conditions, 255) : null,
-    licensor: e.rights?.licensor?.name ? clip(String(e.rights.licensor.name), 200) : null,
+    licensor,
     licensor_url: typeof e.rights?.licensor?.url === "string" ? e.rights.licensor.url : null,
     source_updated_at: typeof e.updatedAt === "string" ? new Date(e.updatedAt).toISOString() : null,
     status: Number.isInteger(e.status) ? e.status : 1,
