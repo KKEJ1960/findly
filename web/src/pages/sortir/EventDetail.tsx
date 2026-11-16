@@ -29,13 +29,11 @@ import {
   respondEventInvite,
   statusNote,
   timeOf,
-  type EventCategory,
   type EventInviteRow,
   type EventRow,
 } from '../../lib/events'
 import { distanceMeters, formatDistance } from '../../lib/geo'
 import { firstName } from '../../lib/people'
-import { createPlace, listMyPlaces } from '../../lib/places'
 import { useSession } from '../../session/useSession'
 import search from '../search.module.css'
 import ui from '../ui.module.css'
@@ -56,19 +54,6 @@ export default function EventDetail() {
   if (event === undefined) return <PageSkeleton />
   if (event === null) return <Navigate to="/sortir" replace />
   return <Detail event={event} />
-}
-
-// Fanion créé pour « Y aller » : pictogramme selon le type de sortie.
-const ICONS: Record<EventCategory, PlaceIconName> = {
-  music: 'star',
-  party: 'star',
-  food: 'food',
-  market: 'shop',
-  culture: 'heart',
-  sport: 'sport',
-  family: 'heart',
-  nature: 'park',
-  other: 'flag',
 }
 
 const STATUS_LABEL: Record<EventInviteRow['status'], string> = { pending: 'Pas encore répondu', going: 'Vient !', declined: 'Pas dispo' }
@@ -159,30 +144,10 @@ function Detail({ event }: { event: EventRow }) {
     }
   }
 
-  /** « Y aller » : un fanion à cet endroit (le mien s'il existe déjà), puis le guidage. */
-  const go = async () => {
-    if (!userId) return
+  /** « Y aller » : guidage jusqu'au lieu exact de la sortie, sans l'ajouter à Mes lieux. */
+  const go = () => {
     if (sponsored) trackSponsored(event.id, 'go')
-    setBusy('go')
-    setError(null)
-    try {
-      const mine = await listMyPlaces(userId)
-      const existing = mine.find((p) => distanceMeters(p, event) < 50)
-      const place =
-        existing ??
-        (await createPlace({
-          name: (event.venue || event.title).slice(0, 40).trim() || 'Sortie',
-          icon: ICONS[event.category],
-          color: '#F2C94C',
-          lat: event.lat,
-          lng: event.lng,
-          note: `${event.title} · ${day.label}`.slice(0, 200),
-        }))
-      navigate(`/lieux/${place.id}/y-aller`)
-    } catch (err) {
-      setError(err instanceof ApiError && err.details ? err.details : 'Impossible de préparer le trajet. Réessaie.')
-      setBusy(null)
-    }
+    navigate(`/sortir/${event.id}/y-aller`)
   }
 
   const back = () => {

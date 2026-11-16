@@ -48,7 +48,8 @@ const ZONE_KEY = OA_ZONE ? OA_ZONE.join("_") : "france";
 const TIME_BUDGET_MS = 60_000;
 const PAGE_SIZE = 100;
 /** À augmenter quand la transformation des événements change (catégories, filtres). */
-const SYNC_VERSION = "v3";
+// v4 : nouveau filtre des événements pour pros : tout est relu une fois, ceux écartés sont retirés.
+const SYNC_VERSION = "v4";
 
 function safeEqual(a: string, b: string): boolean {
   if (a.length !== b.length) return false;

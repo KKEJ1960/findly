@@ -124,10 +124,11 @@ async function invoke<T>(body: Record<string, unknown>): Promise<T> {
 }
 
 /** Itinéraire autorisé pour une recherche active, ou vers un lieu (le mien ou partagé avec moi). */
-export type RouteAccess = { sessionId: string } | { placeId: string }
+/** Destination autorisée : un ami en recherche, un de mes fanions, ou une sortie de « Sortir ». */
+export type RouteAccess = { sessionId: string } | { placeId: string } | { eventId: string }
 
 export const routeAccessKey = (access: RouteAccess | undefined) =>
-  !access ? '' : 'sessionId' in access ? `s:${access.sessionId}` : `p:${access.placeId}`
+  !access ? '' : 'sessionId' in access ? `s:${access.sessionId}` : 'eventId' in access ? `e:${access.eventId}` : `p:${access.placeId}`
 
 export function fetchRoute(access: RouteAccess, from: LatLng, to: LatLng, mode: RoutedMode): Promise<RouteResult> {
   return invoke<RouteResult>({ action: 'route', ...access, from, to, mode })

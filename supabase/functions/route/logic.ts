@@ -9,7 +9,7 @@ export type Point = { lat: number; lng: number };
 export type Mode = "walk" | "bike" | "car" | "transit";
 
 /** Qui autorise le calcul : une recherche active, ou un lieu (null : nommer un nouveau fanion). */
-export type RouteAccess = { sessionId: string } | { placeId: string | null };
+export type RouteAccess = { sessionId: string } | { placeId: string | null } | { eventId: string };
 
 export type RouteRequest =
   | { action: "route"; access: RouteAccess; from: Point; to: Point; mode: Mode }
@@ -109,10 +109,11 @@ function parsePoint(value: unknown): Point | null {
   return { lat: p.lat, lng: p.lng };
 }
 
-/** sessionId ou placeId valide ; undefined si aucun des deux ; null si invalide. */
+/** sessionId, placeId ou eventId valide ; undefined si aucun ; null si invalide. */
 function parseAccess(b: Record<string, unknown>): RouteAccess | null | undefined {
   if (b.sessionId !== undefined) return typeof b.sessionId === "string" && UUID.test(b.sessionId) ? { sessionId: b.sessionId } : null;
   if (b.placeId !== undefined) return typeof b.placeId === "string" && UUID.test(b.placeId) ? { placeId: b.placeId } : null;
+  if (b.eventId !== undefined) return typeof b.eventId === "string" && UUID.test(b.eventId) ? { eventId: b.eventId } : null;
   return undefined;
 }
 

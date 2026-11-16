@@ -14,6 +14,7 @@ import {
   SettingsPage,
   SortirPage,
   EventDetailPage,
+  EventGuidePage,
 } from './lazyPages'
 import AddFriend from './pages/AddFriend'
 import Found from './pages/Found'
@@ -72,6 +73,7 @@ export const router = createBrowserRouter([
       { path: '/lieux/:placeId/y-aller', element: <PlaceGuidePage /> },
       { path: '/sortir', element: <SortirPage /> },
       { path: '/sortir/:eventId', element: <EventDetailPage /> },
+      { path: '/sortir/:eventId/y-aller', element: <EventGuidePage /> },
       { path: '/installer-ios', element: <InstallIOS /> },
       { path: '*', element: <Navigate to="/" replace /> },
     ],

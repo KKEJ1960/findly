@@ -46,6 +46,7 @@ const profileAvatar = entry(() => import('./pages/ProfileAvatar'))
 const credits = entry(() => import('./pages/Credits'))
 const sortir = entry(() => import('./pages/sortir/Sortir'))
 const eventDetail = entry(() => import('./pages/sortir/EventDetail'))
+const eventGuide = entry(() => import('./pages/sortir/EventGuide'))
 
 export const PlacesPage = () => <Deferred page={places} />
 export const PlaceDetailPage = () => <Deferred page={placeDetail} />
@@ -58,3 +59,4 @@ export const ProfileAvatarPage = () => <Deferred page={profileAvatar} />
 export const CreditsPage = () => <Deferred page={credits} />
 export const SortirPage = () => <Deferred page={sortir} />
 export const EventDetailPage = () => <Deferred page={eventDetail} />
+export const EventGuidePage = () => <Deferred page={eventGuide} />

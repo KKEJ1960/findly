@@ -62,6 +62,15 @@ check(logic.guessCategory('Atelier dès 6 ans') === 'family', '« dès 6 ans » 
 check(logic.isProfessional('Forum recrutement industrie', '') && logic.isProfessional('Micro-entreprise : les clés pour démarrer', ''), 'événements pro écartés (recrutement, entreprise)')
 check(logic.isProfessional('Découverte de l’offre à destination des relais', ''), 'visites pour les relais (pros) écartées')
 check(!logic.isProfessional('Concert de Noël', 'Musique et chant choral'), 'un concert n’est pas un événement pro')
+check(
+  ['L’impact de l’IA dans les Deals de private equity en 2026', 'Séminaire - Visualisation de données de santé', 'Conférence en ligne - Histoire de la pensée économique',
+    'Atelier SENIORS 360 (réservé aux inscrits à l’agence de Trappes)', 'Petit-déjeuner employeurs : le handicap invisible', 'Comptable fournisseurs : des opportunités en CDI'].every((t) => logic.isProfessional(t, '')),
+  'finance, séminaires, en ligne, réservé aux inscrits, offres d’emploi : écartés',
+)
+check(
+  !['Conférence sur la photographie', 'Masterclass café - COLADA', 'Vannerie découverte (stage court)', 'Rencontre d’échecs à La parenthèse', 'GET IN STEP x CRITICAL : MEFJUS b2b KASRA', 'Les candidats du loto'.replace('candidats', 'gagnants')].some((t) => logic.isProfessional(t, '')),
+  'conférences publiques, masterclass, stages de loisirs, soirées : gardés',
+)
 check(logic.fromOpenAgenda({ ...sample, title: { fr: 'SQY Business Day' } }, NOW) === null, 'événement pro : ignoré pendant la synchronisation')
 check(logic.guessFree('Tarif : 12 €') === false && logic.guessFree(null) === null, 'payant / inconnu')
 

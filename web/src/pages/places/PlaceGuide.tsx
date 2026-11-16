@@ -21,7 +21,7 @@ import { useWakeLock } from '../../hooks/useWakeLock'
 import { visibleRoute } from '../../lib/navigation'
 import { distanceMeters, formatDistance, formatDuration, isInIleDeFrance } from '../../lib/geo'
 import { getPlace, recordVisit, type Place } from '../../lib/places'
-import { MODE_LABEL, navigationLinks, ROUTE_ERROR_TEXT, type RoutedMode } from '../../lib/route'
+import { MODE_LABEL, navigationLinks, ROUTE_ERROR_TEXT, type RouteAccess, type RoutedMode } from '../../lib/route'
 import { levelHint, levelTopper, placeLevel } from '../../lib/fun'
 import { arrivedSound, audioReady, buzz, fanfare, stampSound, unlockAudio } from '../../lib/sound'
 import { speak, stopSpeaking, voiceSupported } from '../../lib/voice'
@@ -62,11 +62,28 @@ export default function PlaceGuide() {
   return <Guide place={place} />
 }
 
-function Guide({ place }: { place: Place }) {
+type GuideProps = {
+  /** La destination (un fanion, ou une sortie présentée comme un fanion). */
+  place: Place
+  /** Autorisation d'itinéraire : le fanion par défaut. */
+  access?: RouteAccess
+  /** Page de retour (fiche du fanion par défaut). */
+  backTo?: string
+  /** Une sortie de « Sortir » : pas de visite tamponnée, textes adaptés. */
+  event?: boolean
+}
+
+/** Guidage vers une destination fixe : un de mes fanions, ou le lieu exact d'une sortie. */
+export function Guide({ place, access, backTo, event = false }: GuideProps) {
   const session = useSession()
   const navigate = useNavigate()
   const me = session.status === 'ready' ? session.profile : null
-  const mine = place.user_id === session.user?.id
+  const mine = !event && place.user_id === session.user?.id
+  const routeAccess: RouteAccess = access ?? { placeId: place.id }
+  const back = backTo ?? `/lieux/${place.id}`
+  const text = event
+    ? { destination: 'à la sortie', to: 'jusqu’à la sortie', meta: 'Y aller', au: 'à la sortie', reason: 'Sans elle, impossible de te guider jusqu’à la sortie. Elle n’est jamais enregistrée.', backLabel: 'Retour à la sortie' }
+    : { destination: 'à ton fanion', to: 'jusqu’au fanion', meta: 'Y retourner', au: 'au fanion', reason: 'Sans elle, impossible de te guider jusqu’au fanion. Elle n’est jamais enregistrée.', backLabel: 'Retour à la fiche' }
   const { settings } = useMySettings(session.user?.id ?? null)
   const isDesktop = useMediaQuery(DESKTOP_QUERY)
   /** visits : visites après celle-ci (null : lieu partagé, pas compté) ; levelUp : nouveau niveau atteint. */
@@ -84,18 +101,18 @@ function Guide({ place }: { place: Place }) {
   // Transports en commun : trajet vivant (temps réel, recalculé en avançant) ; autres modes : itinéraire classique.
   const transitMode = effectiveMode === 'transit'
   const routeEnabled = !!fix && arrived === null && (distance ?? 0) >= LAST_METER_IN_M
-  const roadRoute = useRoute({ placeId: place.id }, fix, place, effectiveMode, routeEnabled && !transitMode, {
+  const roadRoute = useRoute(routeAccess, fix, place, effectiveMode, routeEnabled && !transitMode, {
     auto: !navigating,
     reroute,
   })
-  const transit = useTransitPlan({ placeId: place.id }, fix, place, routeEnabled && transitMode)
+  const transit = useTransitPlan(routeAccess, fix, place, routeEnabled && transitMode)
   const route = transitMode ? transit : roadRoute
   const nav = useNavigation({
     active: navigating,
     route: route.result,
     fix,
     mode: effectiveMode,
-    destination: 'à ton fanion',
+    destination: text.destination,
     voice: navigating && voiceOn && (settings?.sound_enabled ?? true),
     onReroute: () => setReroute((r) => r + 1),
   })
@@ -160,9 +177,9 @@ function Guide({ place }: { place: Place }) {
   // Retour automatique à la fiche.
   useEffect(() => {
     if (!arrived) return
-    const timer = setTimeout(() => navigate(`/lieux/${place.id}`, { replace: true }), 6000)
+    const timer = setTimeout(() => navigate(back, { replace: true }), 6000)
     return () => clearTimeout(timer)
-  }, [arrived, navigate, place.id])
+  }, [arrived, navigate, back])
 
   // Hauteur du panneau → cadrage.
   const panelRef = useRef<HTMLElement>(null)
@@ -206,8 +223,8 @@ function Guide({ place }: { place: Place }) {
           </>
         }
       >
-        <button type="button" className={`${ui.primary} ${ui.full}`} onClick={() => navigate(`/lieux/${place.id}`, { replace: true })}>
-          Retour à la fiche
+        <button type="button" className={`${ui.primary} ${ui.full}`} onClick={() => navigate(back, { replace: true })}>
+          {text.backLabel}
         </button>
       </FanionCelebration>
     )
@@ -218,7 +235,7 @@ function Guide({ place }: { place: Place }) {
   else if (distance !== null && distance < LAST_METER_IN_M) summary = <span className={search.muted}>Tu es tout près : suis la flèche.</span>
   else if (route.outsideIdf) summary = <span className={search.muted}>Les transports sont calculés par ton appli GPS.</span>
   else if (transitMode && transit.result?.transit?.plan)
-    summary = <TransitPlanView state={transit} plan={transit.result.transit.plan} destination="au fanion" onWalk={() => setMode('walk')} />
+    summary = <TransitPlanView state={transit} plan={transit.result.transit.plan} destination={text.au} onWalk={() => setMode('walk')} />
   else if (route.result) {
     summary = (
       <>
@@ -268,7 +285,7 @@ function Guide({ place }: { place: Place }) {
           upcoming={nav.upcoming}
           remaining={nav.remaining}
           offRoute={nav.offRoute}
-          destination="à ton fanion"
+          destination={text.destination}
           voice={voiceOn}
           voiceAvailable={voiceSupported()}
           onToggleVoice={() => {
@@ -281,12 +298,12 @@ function Guide({ place }: { place: Place }) {
       )}
 
       <header className={search.topBar} hidden={navigating}>
-        <button type="button" className={search.roundButton} onClick={() => navigate(`/lieux/${place.id}`, { replace: true })} aria-label="Retour à la fiche">
+        <button type="button" className={search.roundButton} onClick={() => navigate(back, { replace: true })} aria-label={text.backLabel}>
           <ChevronLeftIcon />
         </button>
         <span className={search.topTitle}>
           <span className={search.topName}>{place.name}</span>
-          <span className={search.topMeta}>Y retourner</span>
+          <span className={search.topMeta}>{text.meta}</span>
         </span>
       </header>
 
@@ -295,7 +312,7 @@ function Guide({ place }: { place: Place }) {
           <Fanion icon={place.icon} color={place.color} size={40} />
           <span>
             <span className={search.bigValue}>{distance !== null ? formatDistance(distance) : '—'}</span>
-            <span className={search.muted}> jusqu’au fanion</span>
+            <span className={search.muted}> {text.to}</span>
           </span>
         </div>
         {fix && <AccuracyWarning accuracy={fix.accuracy} />}
@@ -331,7 +348,7 @@ function Guide({ place }: { place: Place }) {
               Y aller avec…
             </button>
           )}
-          <button type="button" className={ui.secondary} onClick={() => navigate(`/lieux/${place.id}`, { replace: true })}>
+          <button type="button" className={ui.secondary} onClick={() => navigate(back, { replace: true })}>
             Arrêter
           </button>
         </div>
@@ -372,10 +389,10 @@ function Guide({ place }: { place: Place }) {
 
       {status === 'denied' && (
         <LocationHelp
-          reason="Sans elle, impossible de te guider jusqu’au fanion. Elle n’est jamais enregistrée."
-          stopLabel="Retour à la fiche"
+          reason={text.reason}
+          stopLabel={text.backLabel}
           onRetry={retry}
-          onStop={() => navigate(`/lieux/${place.id}`, { replace: true })}
+          onStop={() => navigate(back, { replace: true })}
         />
       )}
     </div>

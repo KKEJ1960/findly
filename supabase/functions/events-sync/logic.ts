@@ -62,7 +62,13 @@ export function guessCategory(...texts: (string | null | undefined)[]): Category
 
 // Événements professionnels (emploi, entreprise, formations pour les pros) : pas une sortie.
 const PROFESSIONAL = words(
-  "recrutement|emploi|job dating|business|entreprises?|entrepreneur\\p{L}*|micro[- ]entreprise|cr[ée]ation d['’]entreprise|tr[ée]sorerie|facture [ée]lectronique|convention d['’]affaires|orientation|formations?|france travail|m[ée]tiers|relais|m[ée]diation|enseignants|professionnels|sensibilisation|webinaire|personal branding|ess|conseil municipal|r[ée]union publique|enqu[êe]te publique",
+  "recrutement|emploi|job dating|business|entreprises?|entrepreneur\\p{L}*|micro[- ]entreprise|cr[ée]ation d['’]entreprise|tr[ée]sorerie|facture [ée]lectronique|convention d['’]affaires|orientation|formations?|france travail|m[ée]tiers|relais|m[ée]diation|enseignants|professionnels|sensibilisation|webinaire|personal branding|ess|conseil municipal|r[ée]union publique|enqu[êe]te publique" +
+    // Finance, recherche et monde du travail : séminaires, investissement, offres d'emploi.
+    "|private equity|lev[ée]e de fonds|investisseurs?|fintech|start-?ups?|deals?|s[ée]minaires?|colloques?|symposium|doctorants?|soutenance|post-universitaire" +
+    "|employeurs|cdi|cdd|alternance|candidat(?:e|s|es)?|statut juridique|comptables?|ressources humaines|management" +
+    // Pas une sortie : en ligne, ou réservé à un public inscrit ailleurs.
+    "|(?:conf[ée]rences?|ateliers?|cours|rencontres?) en ligne|visioconf[ée]rences?|webinars?" +
+    "|r[ée]serv[ée]e?s? aux (?:inscrits|adh[ée]rents|membres|salari[ée]s|entreprises|professionnels|agents)",
 );
 
 export function isProfessional(title: string, summary: string): boolean {

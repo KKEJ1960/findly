@@ -3,10 +3,10 @@
 // =============================================================================
 // Appelée par l'app (supabase.functions.invoke('route')) avec le jeton de l'utilisateur.
 //
-//   { action: 'route', sessionId | placeId, from: {lat,lng}, to: {lat,lng}, mode: 'walk'|'bike'|'car'|'transit' }
+//   { action: 'route', sessionId | placeId | eventId, from: {lat,lng}, to: {lat,lng}, mode: 'walk'|'bike'|'car'|'transit' }
 //   { action: 'reverse', sessionId, point: {lat,lng} }                 → ville (longue distance)
 //   { action: 'reverse', detail: 'place', point: {lat,lng} }           → nom proposé pour un fanion
-//   { action: 'departures', sessionId | placeId, stopId, lineId?, direction? }
+//   { action: 'departures', sessionId | placeId | eventId, stopId, lineId?, direction? }
 //                                         → prochains passages (temps réel) à l'arrêt de montée
 //
 // Sécurité :
@@ -164,11 +164,14 @@ async function checkAccess(authorization: string, access: RouteAccess, consume: 
   });
   const { error } = "sessionId" in access
     ? await supabase.rpc("route_access", { p_session_id: access.sessionId, p_consume: consume })
-    : await supabase.rpc("place_route_access", { p_place_id: access.placeId, p_consume: consume });
+    : "eventId" in access
+      // Une sortie de « Sortir » : on y va sans en faire un fanion.
+      ? await supabase.rpc("event_route_access", { p_event_id: access.eventId, p_consume: consume })
+      : await supabase.rpc("place_route_access", { p_place_id: access.placeId, p_consume: consume });
   if (!error) return;
   if (error.message === "rate_limited") throw new Failure(429, "rate_limited");
   if (error.message === "search_not_active") throw new Failure(403, "search_not_active");
-  if (error.message === "place_not_found") throw new Failure(403, "place_not_found");
+  if (error.message === "place_not_found" || error.message === "event_not_found") throw new Failure(403, "place_not_found");
   // Coupé depuis l'administration (quota gratuit presque atteint).
   if (error.message === "feature_disabled") throw new Failure(503, "feature_disabled");
   if (error.message === "not_authenticated" || error.message === "account_required") throw new Failure(401, error.message);
