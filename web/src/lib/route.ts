@@ -30,14 +30,25 @@ export type RouteStep = {
 
 /** Étape d'un trajet en transports (heures ISO). */
 export type TransitLeg =
-  | { kind: 'walk'; duration: number; distance: number; to: string | null; geometry: number | null }
+  | {
+      kind: 'walk'
+      duration: number
+      distance: number
+      to: string | null
+      geometry: number | null
+      /** Point d'arrivée de la marche (l'arrêt, ou l'entrée de la gare). */
+      toCoord?: { lat: number; lng: number } | null
+      /** Entrée de station à prendre (« Accès 2 - Rue de Rivoli »), quand le réseau la connaît. */
+      entrance?: string | null
+    }
   | { kind: 'wait'; duration: number }
   | {
       kind: 'ride'
       line: TransitLine
       direction: string
-      from: { name: string; id: string | null }
-      to: { name: string; id: string | null }
+      /** Arrêt de montée / descente, avec la position exacte du poteau ou du quai (un par sens). */
+      from: { name: string; id: string | null; coord?: { lat: number; lng: number } | null }
+      to: { name: string; id: string | null; coord?: { lat: number; lng: number } | null }
       departure: string
       arrival: string
       baseDeparture: string | null

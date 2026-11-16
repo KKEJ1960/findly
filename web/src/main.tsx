@@ -4,6 +4,7 @@ import { RouterProvider } from 'react-router'
 import { initPwaUpdates } from './lib/pwaUpdate'
 import { router } from './router'
 import { RealtimeProvider } from './realtime/RealtimeProvider'
+import { UnseenProvider } from './realtime/UnseenProvider'
 import { SessionProvider } from './session/SessionProvider'
 import './styles/tokens.css'
 import './styles/global.css'
@@ -14,7 +15,9 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <SessionProvider>
       <RealtimeProvider>
-        <RouterProvider router={router} />
+        <UnseenProvider>
+          <RouterProvider router={router} />
+        </UnseenProvider>
       </RealtimeProvider>
     </SessionProvider>
   </StrictMode>,

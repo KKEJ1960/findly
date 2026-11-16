@@ -61,6 +61,42 @@ export function eventsNear(opts: NearOptions): Promise<EventNearRow[]> {
   )
 }
 
+// ------------------------------------------------------------------ Mes sorties prévues
+export type PlannedOuting = { event: EventRow; addedAt: string }
+
+/** Mes sorties prévues pas encore terminées, de la plus proche dans le temps à la plus lointaine. */
+export function listMyPlans(userId: string): Promise<PlannedOuting[]> {
+  return cachedQuery(`plans:${userId}`, async () => {
+    const plans = unwrap(await supabase.from('event_plans').select('event_id, created_at').eq('user_id', userId)) ?? []
+    if (plans.length === 0) return []
+    const events =
+      unwrap(
+        await supabase
+          .from('events')
+          .select('*')
+          .in('id', plans.map((p) => p.event_id))
+          .gt('ends_at', new Date().toISOString())
+          .neq('status', 6),
+      ) ?? []
+    const added = new Map(plans.map((p) => [p.event_id, p.created_at]))
+    return events
+      .map((event) => ({ event, addedAt: added.get(event.id) ?? event.starts_at }))
+      .sort((a, b) => a.event.starts_at.localeCompare(b.event.starts_at))
+  })
+}
+
+export async function addPlan(userId: string, eventId: string): Promise<void> {
+  const { error } = await supabase.from('event_plans').insert({ user_id: userId, event_id: eventId })
+  // Déjà dans mes sorties : rien à faire.
+  if (error && error.code !== '23505') throw new ApiError(error)
+  invalidateQueries('plans')
+}
+
+export async function removePlan(userId: string, eventId: string): Promise<void> {
+  unwrap(await supabase.from('event_plans').delete().eq('user_id', userId).eq('event_id', eventId))
+  invalidateQueries('plans')
+}
+
 /** Ce qui se passe à côté de mes fanions (14 jours), le fanion le plus proche pour chacun. */
 export function eventsAtMyPlaces(days = 14): Promise<EventAtPlaceRow[]> {
   const to = new Date(Date.now() + days * 86_400_000)

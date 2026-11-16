@@ -2,6 +2,7 @@ import { createBrowserRouter, Navigate } from 'react-router'
 import { RouteError } from './components/RouteError'
 import { UpdateManager } from './components/UpdateManager'
 import { TabLayout } from './layouts/TabLayout'
+import { SeenTracker } from './components/SeenTracker'
 import {
   BadgesPage,
   CreditsPage,
@@ -39,6 +40,7 @@ export const router = createBrowserRouter([
       <>
         <UpdateManager />
         <OnboardingGate />
+        <SeenTracker />
       </>
     ),
     // Écran d'erreur Findly pour toute erreur de rendu (coupe aussi les partages de position).

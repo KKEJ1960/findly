@@ -118,6 +118,25 @@ async function main() {
     assert(business?.id && business.owner_id === ids.E, "fiche non créée");
     return business.name;
   });
+  await check("1a-bis. SIRET inventé (bonne clé de contrôle) : introuvable dans l'annuaire", async () => {
+    const { status, body } = await invokePro(E, { action: "check-siret" });
+    assert(status === 200 && body.check?.status === "not_found", `${status} ${JSON.stringify(body).slice(0, 160)}`);
+  });
+  await check("1a-ter. vrai SIRET d'une autre entreprise : nom différent signalé", async () => {
+    const { error } = await E.from("businesses").update({ siret: "44306184100047" }).eq("id", business.id);
+    if (error) throw new Error(describeError(error));
+    const { status, body } = await invokePro(E, { action: "check-siret" });
+    assert(status === 200 && body.check?.status === "name_mismatch", `${status} ${JSON.stringify(body).slice(0, 160)}`);
+    return `l'annuaire dit « ${body.check.official_name} »`;
+  });
+  await check("1a-quater. l'entreprise ne peut pas s'écrire « vérifié »", () =>
+    expectError(E.from("businesses").update({ siret_check: { status: "verified" } }).eq("id", business.id)),
+  );
+  await check("1a-quinquies. SIRET modifié : l'ancien verdict est effacé", async () => {
+    await E.from("businesses").update({ siret: "73282932000074" }).eq("id", business.id);
+    const { data } = await E.from("businesses").select("siret_check").eq("id", business.id).single();
+    assert(data.siret_check === null, JSON.stringify(data.siret_check));
+  });
   await check("1b. une seule fiche par compte", () => expectError(E.rpc("create_business", { p_name: "Doublon", p_contact_email: emailOf("E") })));
   await check("1c. l'intruse ne voit pas la fiche de E", async () => {
     await rpc(I, "create_business", { p_name: "Intruse SARL", p_contact_email: emailOf("I") });

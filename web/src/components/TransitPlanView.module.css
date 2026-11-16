@@ -462,3 +462,42 @@
     animation: none;
   }
 }
+
+/* « Guide-moi jusqu'à l'arrêt » : l'action la plus importante avant de monter. */
+.guideStop {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.guideStop > span:nth-child(2) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.guideStop strong {
+  font-size: 17px;
+  font-weight: 900;
+}
+
+.guideStop > span:nth-child(2) > span {
+  font-size: 13px;
+  font-weight: 700;
+  opacity: 0.85;
+}
+
+.entrance {
+  color: var(--accent);
+  font-weight: 800;
+}

@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { useNow } from '../hooks/useNow'
+import { distanceMeters, formatDistance } from '../lib/geo'
 import type { TransitState } from '../hooks/useTransitPlan'
 import type { RideLeg, TransitLine, TransitPlan } from '../lib/route'
+import { kindOf, lineCode, NOUN, PICTO, type TransitKind } from '../lib/transit'
 import styles from './TransitPlanView.module.css'
 
 const hhmm = (iso: string) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
@@ -34,33 +36,9 @@ function cleanDisruption(raw: string): string {
   return decoded.length > 220 ? `${decoded.slice(0, 217).replace(/\s+\S*$/, '')}…` : decoded
 }
 
-// ------------------------------------------------------------------ Pictogrammes
-type Kind = 'bus' | 'metro' | 'rer' | 'train' | 'tram' | 'walk' | 'wait' | 'flag'
+type Kind = TransitKind
 
-function kindOf(line: TransitLine): Kind {
-  const m = `${line.mode} ${line.label}`.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
-  if (/\bmetro\b/.test(m)) return 'metro'
-  if (/\brer\b/.test(m)) return 'rer'
-  if (/\btram/.test(m)) return 'tram'
-  if (/\b(train|transilien|ter)\b/.test(m)) return 'train'
-  return 'bus'
-}
-
-const NOUN: Record<Kind, string> = { bus: 'bus', metro: 'métro', rer: 'RER', train: 'train', tram: 'tram', walk: '', wait: '', flag: '' }
-
-/** Petits véhicules dessinés (face avant), lisibles même sans lire le texte. */
-const PICTO: Record<Kind, string> = {
-  bus: '<rect x="5" y="3" width="14" height="15" rx="3"/><path d="M5 11h14M8 6h8"/><circle cx="8.5" cy="14.5" r="1"/><circle cx="15.5" cy="14.5" r="1"/><path d="M7 18v2M17 18v2"/>',
-  metro: '<rect x="5" y="3" width="14" height="15" rx="5"/><path d="M8 9h8"/><circle cx="9" cy="13.5" r="1"/><circle cx="15" cy="13.5" r="1"/><path d="M8 18l-2 3M16 18l2 3"/>',
-  rer: '<rect x="4" y="3" width="16" height="15" rx="4"/><path d="M4 10h16M9 3v7M15 3v7"/><circle cx="8" cy="14" r="1"/><circle cx="16" cy="14" r="1"/><path d="M7 18l-2 3M17 18l2 3"/>',
-  train: '<path d="M6 18V8a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v10z"/><path d="M6 11h12"/><circle cx="9" cy="14.5" r="1"/><circle cx="15" cy="14.5" r="1"/><path d="M8 18l-2 3M16 18l2 3"/>',
-  tram: '<rect x="6" y="5" width="12" height="13" rx="3"/><path d="M9 2h6M12 2v3M6 11h12"/><circle cx="9" cy="14.5" r="1"/><circle cx="15" cy="14.5" r="1"/><path d="M8 18l-2 3M16 18l2 3"/>',
-  walk: '<circle cx="13" cy="4" r="2"/><path d="M10 21l2-6 3 3v4M8 12l2-4 4 1 2 4 3 1M10 8l-2 7"/>',
-  wait: '<path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/>',
-  flag: '<path d="M6 21V4"/><path d="M6 4h11l-2.5 4 2.5 4H6"/>',
-}
-
-function Picto({ kind, size = 22 }: { kind: Kind; size?: number }) {
+export function Picto({ kind, size = 22 }: { kind: Kind; size?: number }) {
   return (
     <svg
       width={size}
@@ -78,8 +56,8 @@ function Picto({ kind, size = 22 }: { kind: Kind; size?: number }) {
 }
 
 /** Pastille de ligne : pictogramme + numéro, aux couleurs officielles. */
-function LineBadge({ line, big = false }: { line: TransitLine; big?: boolean }) {
-  const code = line.label.replace(/^(Bus|Train|RER|Métro|Metro|Tram)\s+/i, '')
+export function LineBadge({ line, big = false }: { line: TransitLine; big?: boolean }) {
+  const code = lineCode(line)
   return (
     <span
       className={`${styles.badge} ${big ? styles.badgeBig : ''}`}
@@ -98,6 +76,10 @@ type Props = {
   destination: string
   /** Passer en mode « À pied » (quand c'est plus utile). */
   onWalk?: () => void
+  /** Ma position : distance jusqu'à l'arrêt où monter. */
+  me?: { lat: number; lng: number } | null
+  /** « Guide-moi jusqu'à l'arrêt » : GPS à pied jusqu'au poteau / quai exact (avec l'entrée de station à prendre). */
+  onGuideToStop?: (ride: RideLeg, entrance: string | null) => void
 }
 
 /**
@@ -105,7 +87,7 @@ type Props = {
  * pictogrammes des véhicules aux couleurs des lignes, trajet dessiné comme un plan de
  * métro, badges « MONTE » / « DESCENDS », arrêts en points, prochain départ en grand.
  */
-export function TransitPlanView({ state, plan, destination, onWalk }: Props) {
+export function TransitPlanView({ state, plan, destination, onWalk, me = null, onGuideToStop }: Props) {
   const now = useNow(5_000)
   const [openInfo, setOpenInfo] = useState<number | null>(null)
   const { riding, nextRide, departures } = state
@@ -120,6 +102,11 @@ export function TransitPlanView({ state, plan, destination, onWalk }: Props) {
     nextRide && departures && nextTime ? departures.filter((d) => Date.parse(d.time) > Date.parse(nextTime) + 30_000).slice(0, 2) : []
 
   const rides = plan.legs.filter((l) => l.kind === 'ride')
+  // L'arrêt où monter : à quelle distance, et par quelle entrée de station (la marche juste avant).
+  const nextIndex = nextRide ? plan.legs.indexOf(nextRide) : -1
+  const walkBefore = nextIndex > 0 ? plan.legs[nextIndex - 1] : null
+  const entrance = walkBefore?.kind === 'walk' ? (walkBefore.entrance ?? null) : null
+  const toStop = nextRide?.from.coord && me ? distanceMeters(me, nextRide.from.coord) : null
 
   // Aucun bus ni train (souvent la nuit) : on le dit clairement et on propose la marche.
   if (rides.length === 0 || plan.walkOnly) {
@@ -191,6 +178,20 @@ export function TransitPlanView({ state, plan, destination, onWalk }: Props) {
         </div>
       ) : null}
 
+      {!riding && nextRide && onGuideToStop && nextRide.from.coord && (
+        <button type="button" className={styles.guideStop} onClick={() => onGuideToStop(nextRide, entrance)}>
+          <Picto kind="walk" size={22} />
+          <span>
+            <strong>Guide-moi jusqu’à l’arrêt</strong>
+            <span>
+              {toStop !== null ? `${formatDistance(toStop)} · ` : ''}
+              {entrance ? `entrée « ${entrance} »` : `le point « Monte ici » sur la carte`}
+            </span>
+          </span>
+          <span aria-hidden="true">›</span>
+        </button>
+      )}
+
       {walkFaster && (
         <p className={styles.hintWalk}>
           <Picto kind="walk" size={16} /> À pied c’est plus rapide ({minutes(plan.walkDuration!)} min).
@@ -218,6 +219,7 @@ export function TransitPlanView({ state, plan, destination, onWalk }: Props) {
                 <span className={styles.stepText}>
                   <strong>Marche {minutes(leg.duration)} min</strong>
                   <span>{last || !leg.to ? `jusqu’${destination}` : `jusqu’à ${leg.to}`}</span>
+                  {leg.entrance && <span className={styles.entrance}>Entre par « {leg.entrance} »</span>}
                 </span>
               </li>
             )

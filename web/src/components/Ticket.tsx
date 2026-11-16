@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { formatDistance } from '../lib/geo'
 import { categoryOf, dateParts, dayOf, isSponsored, statusNote, timeOf, trackSponsored, type EventRow } from '../lib/events'
 import type { PlaceIconName } from '../lib/database.types'
+import { useUnseen } from '../realtime/unseenContext'
 import { Fanion } from './Fanion'
 import { Poster } from './Poster'
 import styles from './Ticket.module.css'
@@ -28,6 +29,8 @@ export function Ticket({ event, now, place, distance, compact = false }: Props) 
   const live = day.key === 'live'
   const sponsored = isSponsored(event)
   const ref = useRef<HTMLAnchorElement>(null)
+  // Une notification pointe ici et je ne l'ai pas encore ouverte.
+  const fresh = useUnseen().has(`/sortir/${event.id}`)
 
   // Annonce sponsorisée vraiment vue (à moitié à l'écran) : une vue pour l'entreprise.
   useEffect(() => {
@@ -63,6 +66,7 @@ export function Ticket({ event, now, place, distance, compact = false }: Props) 
           <span className={styles.month}>{date.month}</span>
         </span>
         <span className={styles.info}>
+          {fresh && <span className={styles.fresh}>Nouveau</span>}
           <span className={styles.when}>
             {live ? `jusqu’à ${timeOf(event.ends_at)}` : timeOf(event.starts_at)}
             <span className={styles.kind}> · {categoryOf(event.category).label}</span>

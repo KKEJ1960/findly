@@ -129,7 +129,16 @@ async function compute(req: RouteRequest): Promise<unknown> {
     if (!isInIleDeFrance(req.from) || !isInIleDeFrance(req.to)) throw new Failure(422, "transit_outside_idf");
     // data_freshness=realtime : heures réelles (retards, suppressions) quand le réseau les publie.
     const url = `${PRIM_JOURNEYS}?from=${req.from.lng};${req.from.lat}&to=${req.to.lng};${req.to.lat}&count=4&data_freshness=realtime`;
-    const json = await fetchJson(url, { headers: { apiKey: PRIM_API_KEY, Accept: "application/json" } }, "prim");
+    const headers = { apiKey: PRIM_API_KEY, Accept: "application/json" };
+    // _access_points : les entrées des gares et stations (« Accès 2 - rue X ») dans le chemin à pied.
+    // Si le réseau refuse ce réglage, on redemande sans (le trajet compte plus que l'entrée).
+    let json: unknown;
+    try {
+      json = await fetchJson(`${url}&_access_points=true`, { headers }, "prim");
+    } catch (err) {
+      if (!(err instanceof Failure) || err.code !== "route_unavailable") throw err;
+      json = await fetchJson(url, { headers }, "prim");
+    }
     const result = parsePrimJourneys(json);
     if (!result) throw new Failure(422, "route_unavailable");
     return result;

@@ -20,15 +20,26 @@ export type TransitLine = { label: string; mode: string; color: string | null; t
 
 /** Étape d'un trajet en transports (feuille de route façon IDFM). Heures en ISO (fuseau de Paris). */
 export type TransitLeg =
-  | { kind: "walk"; duration: number; distance: number; to: string | null; geometry: number | null }
+  | {
+    kind: "walk";
+    duration: number;
+    distance: number;
+    to: string | null;
+    geometry: number | null;
+    /** Point d'arrivée de la marche (l'arrêt ou l'entrée de la gare). */
+    toCoord?: Point | null;
+    /** Entrée / sortie de station à prendre (« Accès 2 - Rue de Rivoli »), quand le réseau la connaît. */
+    entrance?: string | null;
+  }
   | { kind: "wait"; duration: number }
   | {
     kind: "ride";
     line: TransitLine;
     /** Terminus affiché (« direction La Défense »). */
     direction: string;
-    from: { name: string; id: string | null };
-    to: { name: string; id: string | null };
+    /** Arrêt de montée / descente, avec la position EXACTE du poteau ou du quai (un par sens de circulation). */
+    from: { name: string; id: string | null; coord?: Point | null };
+    to: { name: string; id: string | null; coord?: Point | null };
     departure: string;
     arrival: string;
     /** Heures prévues au plan de transport (différentes = retard ou avance). */
@@ -257,6 +268,32 @@ function rideLine(info: any): TransitLine {
 }
 
 /** Nom d'arrêt : « Parvis Gare / Poissy (Poissy) » → « Parvis Gare / Poissy » (la ville est déjà dans le nom). */
+/** Position d'un lieu Navitia (arrêt, adresse, zone d'arrêt), coordonnées en texte « lat / lon ». */
+// deno-lint-ignore no-explicit-any
+export function coordOf(place: any): Point | null {
+  const c = place?.stop_point?.coord ?? place?.coord ?? place?.address?.coord ?? place?.stop_area?.coord ?? place?.poi?.coord ?? null;
+  const lat = Number(c?.lat);
+  const lng = Number(c?.lon);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+  return { lat, lng };
+}
+
+/** Entrée de station à emprunter (accès), si le réseau la donne dans le chemin à pied. */
+// deno-lint-ignore no-explicit-any
+export function entranceOf(section: any): string | null {
+  // deno-lint-ignore no-explicit-any
+  const path: any[] = Array.isArray(section?.path) ? section.path : [];
+  for (const item of path) {
+    // deno-lint-ignore no-explicit-any
+    const vias: any[] = Array.isArray(item?.vias) ? item.vias : [];
+    for (const via of vias) {
+      const name = text(via?.access_point?.name ?? via?.name);
+      if (name && (via?.is_entrance !== false)) return name;
+    }
+  }
+  return null;
+}
+
 export function cleanStop(value: unknown): string {
   const raw = text(value) ?? "Arrêt";
   const m = /^(.*?)\s*\(([^)]*)\)$/.exec(raw);
@@ -341,8 +378,8 @@ export function parsePrimJourneys(json: unknown): RouteResult | null {
         kind: "ride",
         line,
         direction: cleanDirection(info.direction ?? info.headsign),
-        from: { name: cleanStop(section.from?.name), id: text(section.from?.stop_point?.id ?? section.from?.id) },
-        to: { name: cleanStop(section.to?.name), id: text(section.to?.stop_point?.id ?? section.to?.id) },
+        from: { name: cleanStop(section.from?.name), id: text(section.from?.stop_point?.id ?? section.from?.id), coord: coordOf(section.from) },
+        to: { name: cleanStop(section.to?.name), id: text(section.to?.stop_point?.id ?? section.to?.id), coord: coordOf(section.to) },
         departure: parisToIso(section.departure_date_time) ?? "",
         arrival: parisToIso(section.arrival_date_time) ?? "",
         baseDeparture: parisToIso(section.base_departure_date_time),
@@ -361,6 +398,8 @@ export function parsePrimJourneys(json: unknown): RouteResult | null {
           distance: typeof section.geojson?.properties?.[0]?.length === "number" ? section.geojson.properties[0].length : 0,
           to: section.to?.name ? cleanStop(section.to.name) : null,
           geometry: geomIndex,
+          toCoord: coordOf(section.to),
+          entrance: entranceOf(section),
         });
       }
     } else if (section?.type === "waiting" && duration > 0) {

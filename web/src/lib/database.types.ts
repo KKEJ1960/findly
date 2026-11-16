@@ -296,6 +296,18 @@ export type Database = {
         Update: never
         Relationships: []
       }
+      notifications: {
+        Row: { id: string; user_id: string; tag: string; kind: string; target: string; title: string | null; body: string | null; created_at: string; seen_at: string | null }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+      event_plans: {
+        Row: { user_id: string; event_id: string; created_at: string }
+        Insert: { user_id: string; event_id: string }
+        Update: never
+        Relationships: []
+      }
       event_invites: {
         Row: EventInviteRow
         Insert: never
@@ -318,6 +330,10 @@ export type Database = {
       is_username_available: {
         Args: { p_username: string }
         Returns: boolean
+      }
+      mark_notifications_seen: {
+        Args: { p_target: string | null }
+        Returns: number
       }
       complete_onboarding: {
         Args: { p_display_name: string; p_username: string; p_bio?: string | null }

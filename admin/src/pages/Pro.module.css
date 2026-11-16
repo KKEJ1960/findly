@@ -65,3 +65,51 @@
 .tableWrap {
   overflow-x: auto;
 }
+
+/* ------------------------------------------------------------------ SIRET vérifié */
+.siret {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+}
+
+.siret_ok,
+.siret_warn,
+.siret_bad,
+.siretNone {
+  font-weight: 700;
+}
+
+.siret_ok {
+  color: var(--success);
+}
+
+.siret_warn {
+  color: #f2c94c;
+}
+
+.siret_bad {
+  color: var(--danger);
+}
+
+.siretNone {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.linkButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.linkButton:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

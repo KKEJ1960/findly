@@ -27,6 +27,17 @@ export type Plan = {
   sort: number
 }
 
+/** Verdict de l'annuaire officiel des entreprises (écrit par le serveur). */
+export type SiretCheck = {
+  status: 'verified' | 'name_mismatch' | 'closed' | 'not_found' | 'unavailable'
+  siret: string
+  official_name: string | null
+  enseignes: string[]
+  official_address: string | null
+  distance_m: number | null
+  checked_at: string
+}
+
 export type Business = {
   id: string
   owner_id: string
@@ -47,6 +58,7 @@ export type Business = {
   current_period_start: string | null
   current_period_end: string | null
   stripe_customer_id: string | null
+  siret_check: SiretCheck | null
   created_at: string
 }
 

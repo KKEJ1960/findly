@@ -25,7 +25,10 @@ import {
   reportEvent,
   trackSponsored,
   type ReportReason,
+  addPlan,
   listEventInvites,
+  listMyPlans,
+  removePlan,
   respondEventInvite,
   statusNote,
   timeOf,
@@ -89,6 +92,33 @@ function Detail({ event }: { event: EventRow }) {
   const [invites, setInvites] = useState<EventInviteRow[]>([])
   const [inviteOpen, setInviteOpen] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
+  // Dans mes sorties prévues ? (null : pas encore su)
+  const [planned, setPlanned] = useState<boolean | null>(null)
+  useEffect(() => {
+    if (!userId) return
+    let alive = true
+    listMyPlans(userId)
+      .then((plans) => alive && setPlanned(plans.some((p) => p.event.id === event.id)))
+      .catch(() => alive && setPlanned(false))
+    return () => {
+      alive = false
+    }
+  }, [userId, event.id])
+
+  const togglePlan = async () => {
+    if (!userId || planned === null) return
+    setBusy('plan')
+    setError(null)
+    try {
+      if (planned) await removePlan(userId, event.id)
+      else await addPlan(userId, event.id)
+      setPlanned(!planned)
+    } catch {
+      setError('Impossible de mettre à jour tes sorties. Réessaie.')
+    } finally {
+      setBusy(null)
+    }
+  }
   const [error, setError] = useState<string | null>(null)
   const [reportOpen, setReportOpen] = useState(false)
   const [reportReason, setReportReason] = useState<ReportReason | null>(null)
@@ -134,6 +164,11 @@ function Detail({ event }: { event: EventRow }) {
     setError(null)
     try {
       await respondEventInvite(received.id, going)
+      // « J'y vais » à une invitation : la sortie rejoint mes sorties prévues.
+      if (going && userId) {
+        await addPlan(userId, event.id).catch(() => undefined)
+        setPlanned(true)
+      }
       params.delete('invitation')
       setParams(params, { replace: true })
       loadInvites()
@@ -257,6 +292,18 @@ function Detail({ event }: { event: EventRow }) {
             <button type="button" className={`${ui.secondary} ${ui.full}`} onClick={() => setInviteOpen(true)}>
               Viens avec moi
             </button>
+            {planned !== null && (
+              <button
+                type="button"
+                className={`${planned ? styles.planOn : ui.secondary} ${ui.full}`}
+                aria-pressed={planned}
+                disabled={busy !== null}
+                onClick={() => void togglePlan()}
+              >
+                {busy === 'plan' ? '…' : planned ? '✓ Dans mes sorties prévues' : 'Je compte y aller'}
+              </button>
+            )}
+            {planned && <p className={styles.planHint}>Elle t’attend dans l’onglet Lieux jusqu’à la fin de l’événement.</p>}
           </div>
         )}
         {error && (

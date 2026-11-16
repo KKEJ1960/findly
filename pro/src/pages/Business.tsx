@@ -1,4 +1,5 @@
 import { BusinessForm } from '../components/BusinessForm'
+import { SiretStatus } from '../components/SiretStatus'
 import { ProError, updateBusiness } from '../lib/api'
 import { supabase } from '../lib/supabase'
 import type { Business } from '../lib/types'
@@ -18,6 +19,7 @@ export default function BusinessPage({ business, onChange }: { business: Busines
           Se déconnecter
         </button>
       </div>
+      {business.siret && business.siret_check && <SiretStatus check={business.siret_check} />}
       <div className={ui.card} style={{ maxWidth: 760 }}>
         <BusinessForm
           initial={{

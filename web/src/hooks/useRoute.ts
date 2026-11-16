@@ -31,18 +31,21 @@ export function useRoute(
   mode: TravelMode,
   enabled: boolean,
   /** Guidage : pas de recalcul automatique ; un nouveau `reroute` force un calcul (8 s d'écart au moins). */
-  options: { auto?: boolean; reroute?: number } = {},
+  options: { auto?: boolean; reroute?: number; target?: string } = {},
 ): RouteState {
   const accessKey = routeAccessKey(access)
   const auto = options.auto ?? true
   const reroute = options.reroute ?? 0
+  // Destination distincte (ex. « à pied jusqu'à l'arrêt » ≠ « à pied jusqu'au lieu ») : mémoire séparée.
+  const target = options.target ?? ''
+  const key = `${mode}|${target}`
   const lastReroute = useRef(0)
-  const [state, setState] = useState<RouteState>({ result: null, loading: false, error: null, outsideIdf: false })
-  const byMode = useRef(new Map<TravelMode, Computed>())
-  const failedAt = useRef(new Map<TravelMode, { at: number; code: RouteErrorCode }>())
-  const inFlight = useRef(new Set<TravelMode>())
-  const modeRef = useRef(mode)
-  modeRef.current = mode
+  const [state, setState] = useState<RouteState & { key?: string }>({ result: null, loading: false, error: null, outsideIdf: false })
+  const byMode = useRef(new Map<string, Computed>())
+  const failedAt = useRef(new Map<string, { at: number; code: RouteErrorCode }>())
+  const inFlight = useRef(new Set<string>())
+  const modeRef = useRef(key)
+  modeRef.current = key
   const [tick, setTick] = useState(0)
 
   // Réévaluer régulièrement (sans appel si rien n'a assez bougé).
@@ -56,13 +59,13 @@ export function useRoute(
     if (!enabled || !access || !from || !to || mode === 'plane') return
     const outsideIdf = mode === 'transit' && !(isInIleDeFrance(from) && isInIleDeFrance(to))
     if (outsideIdf) {
-      setState({ result: null, loading: false, error: null, outsideIdf: true })
+      setState({ key, result: null, loading: false, error: null, outsideIdf: true })
       return
     }
 
-    const previous = byMode.current.get(mode)
+    const previous = byMode.current.get(key)
     if (previous) {
-      setState({ result: previous.result, loading: false, error: null, outsideIdf: false })
+      setState({ key, result: previous.result, loading: false, error: null, outsideIdf: false })
       // Recalcul demandé par le guidage : tout de suite, ou dès que les 8 s depuis le dernier calcul sont passées
       // (un minuteur relance alors l'effet : la demande n'est jamais perdue).
       const wait = REROUTE_GAP_MS - (Date.now() - previous.at)
@@ -79,39 +82,40 @@ export function useRoute(
       }
     } else {
       // Échec récent pour ce mode : pas de nouvel essai avant une minute.
-      const failure = failedAt.current.get(mode)
+      const failure = failedAt.current.get(key)
       if (failure && Date.now() - failure.at < MIN_INTERVAL_MS) {
-        setState({ result: null, loading: false, error: failure.code, outsideIdf: false })
+        setState({ key, result: null, loading: false, error: failure.code, outsideIdf: false })
         return
       }
-      setState({ result: null, loading: true, error: null, outsideIdf: false })
+      setState({ key, result: null, loading: true, error: null, outsideIdf: false })
     }
 
-    if (inFlight.current.has(mode)) return // un seul calcul à la fois par mode
-    inFlight.current.add(mode)
+    if (inFlight.current.has(key)) return // un seul calcul à la fois par mode et destination
+    inFlight.current.add(key)
     // Le résultat n'est affiché que si ce mode est toujours celui choisi.
     fetchRoute(access, from, to, mode)
       .then((result) => {
-        byMode.current.set(mode, { from, to, at: Date.now(), result })
-        if (modeRef.current === mode) setState({ result, loading: false, error: null, outsideIdf: false })
+        byMode.current.set(key, { from, to, at: Date.now(), result })
+        if (modeRef.current === key) setState({ key, result, loading: false, error: null, outsideIdf: false })
       })
       .catch((err: unknown) => {
         const code = err instanceof RouteError ? err.code : 'unknown'
         // Pas de nouvel essai avant une minute, même en cas d'échec.
-        if (previous) byMode.current.set(mode, { ...previous, at: Date.now() })
-        else failedAt.current.set(mode, { at: Date.now(), code })
-        if (modeRef.current === mode) setState({ result: previous?.result ?? null, loading: false, error: code, outsideIdf: false })
+        if (previous) byMode.current.set(key, { ...previous, at: Date.now() })
+        else failedAt.current.set(key, { at: Date.now(), code })
+        if (modeRef.current === key) setState({ key, result: previous?.result ?? null, loading: false, error: code, outsideIdf: false })
       })
-      .finally(() => inFlight.current.delete(mode))
+      .finally(() => inFlight.current.delete(key))
     // from / to changent à chaque position : on ne relance que sur le mode ou le tick,
     // la règle des 100 m / 60 s décide ensuite s'il faut vraiment appeler le serveur.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [accessKey, mode, enabled, tick, reroute, from === null, to === null])
+  }, [accessKey, mode, target, enabled, tick, reroute, from === null, to === null])
 
   // Juste après un changement de mode, l'état contient encore le résultat de l'ancien :
   // on ne montre jamais un résultat calculé pour un autre mode.
   if (mode === 'plane') return { result: null, loading: false, error: null, outsideIdf: false }
-  if (state.result && state.result.mode !== mode) return { result: null, loading: true, error: null, outsideIdf: false }
+  if (state.result && (state.result.mode !== mode || (state.key !== undefined && state.key !== key))) return { result: null, loading: true, error: null, outsideIdf: false }
   if (state.outsideIdf && mode !== 'transit') return { result: null, loading: true, error: null, outsideIdf: false }
-  return state
+  const { key: _key, ...visible } = state
+  return visible
 }

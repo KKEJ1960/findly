@@ -12,6 +12,8 @@ import type { PlaceIconName } from '../lib/places'
 import { fanionMarkerHtml } from './Fanion'
 import { levelTopper } from '../lib/fun'
 import { addBuildings, followCamera, NavPuck, setNavStyle, type NavView } from './mapNavigation'
+import { stopMarkerElement } from './transitMarkers'
+import type { TransitStop } from '../lib/transit'
 import { MAP_ATTRIBUTION, markerElement, recolorBase, STYLE_URL } from './SearchMap'
 import base from './SearchMap.module.css'
 import styles from './PlacesMap.module.css'
@@ -47,6 +49,10 @@ type Props = {
   nav?: NavView | null
   /** Brouillard d'exploration : seuls les alentours de mes fanions (et de moi) sont éclairés. */
   fog?: boolean
+  /** Transports : couleur de chaque partie de `line` (couleur de la ligne, ou marche en pointillés). */
+  segments?: { color: string | null; walk: boolean }[] | null
+  /** Transports : les arrêts où monter, changer et descendre. */
+  stops?: TransitStop[] | null
 }
 
 /** Élément d'un fanion ; le pied du mât est le point d'ancrage. */
@@ -60,13 +66,14 @@ function fanionElement(place: Pick<MapPlace, 'icon' | 'color' | 'name' | 'visits
 // Pied du mât : x = 14/64 de la largeur, en bas.
 const FANION_OFFSET: [number, number] = [FANION_SIZE / 2 - (14 / 64) * FANION_SIZE, (3 / 80) * FANION_HEIGHT]
 
-export default function PlacesMap({ me, meAvatar, places = [], onPick, draft, line = null, dashed = false, fitKey, bottomInset = 0, rightInset = 0, nav = null, fog = false }: Props) {
+export default function PlacesMap({ me, meAvatar, places = [], onPick, draft, line = null, dashed = false, fitKey, bottomInset = 0, rightInset = 0, nav = null, fog = false, segments = null, stops = null }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibre | null>(null)
   const meMarker = useRef<Marker | null>(null)
   const draftMarker = useRef<Marker | null>(null)
   const puck = useRef<NavPuck | null>(null)
   const placeMarkers = useRef(new Map<string, Marker>())
+  const stopMarkers = useRef<Marker[]>([])
   const [ready, setReady] = useState(false)
   const [followed, setFollowed] = useState(true)
   const [failed, setFailed] = useState(false)
@@ -117,7 +124,24 @@ export default function PlacesMap({ me, meAvatar, places = [], onPick, draft, li
 
       map.addSource('route', { type: 'geojson', data: EMPTY })
       map.addLayer({ id: 'route-casing', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#121110', 'line-width': 9 } })
-      map.addLayer({ id: 'route', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ACCENT, 'line-width': 5 } })
+      map.addLayer({
+        id: 'route',
+        type: 'line',
+        source: 'route',
+        filter: ['!=', ['get', 'walk'], true],
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        // Transports : chaque tronçon à la couleur de sa ligne (RER A rouge, M14 violet…).
+        paint: { 'line-color': ['coalesce', ['get', 'color'], ACCENT], 'line-width': 5 },
+      })
+      // Marche vers / entre les arrêts : pointillés clairs, bien distincts des lignes.
+      map.addLayer({
+        id: 'route-walk',
+        type: 'line',
+        source: 'route',
+        filter: ['==', ['get', 'walk'], true],
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': '#F7F2EA', 'line-width': 4, 'line-dasharray': [0.1, 1.8] },
+      })
 
       // Fanions : regroupés (cercle orange + nombre) quand ils se chevauchent.
       map.addSource('places', { type: 'geojson', data: EMPTY, cluster: true, clusterRadius: 48, clusterMaxZoom: 16 })
@@ -291,9 +315,36 @@ export default function PlacesMap({ me, meAvatar, places = [], onPick, draft, li
   useEffect(() => {
     const source = mapRef.current?.getSource<GeoJSONSource>('route')
     if (!ready || !source) return
-    source.setData(line ? { type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: line } } : EMPTY)
+    source.setData(
+      line
+        ? {
+            type: 'FeatureCollection',
+            features: line.map((coordinates, i) => ({
+              type: 'Feature',
+              properties: { color: segments?.[i]?.color ?? null, walk: segments?.[i]?.walk ?? false },
+              geometry: { type: 'LineString', coordinates },
+            })),
+          }
+        : EMPTY,
+    )
     mapRef.current?.setPaintProperty('route', 'line-dasharray', dashed ? [1.5, 1.5] : [1, 0])
-  }, [ready, line, dashed])
+  }, [ready, line, dashed, segments])
+
+  // ------------------------------------------------------------------ Arrêts (transports)
+  const stopsKey = (stops ?? []).map((s) => `${s.role}:${s.lat.toFixed(5)},${s.lng.toFixed(5)}:${s.line.label}`).join('|')
+  useEffect(() => {
+    const map = mapRef.current
+    if (!ready || !map) return
+    for (const m of stopMarkers.current) m.remove()
+    stopMarkers.current = (stops ?? []).map((stop) =>
+      new Marker({ element: stopMarkerElement(stop), anchor: 'bottom' }).setLngLat([stop.lng, stop.lat]).addTo(map),
+    )
+    return () => {
+      for (const m of stopMarkers.current) m.remove()
+      stopMarkers.current = []
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- recréés seulement quand les arrêts changent
+  }, [ready, stopsKey])
 
   // ------------------------------------------------------------------ Guidage
   const navOn = nav !== null
@@ -330,6 +381,7 @@ export default function PlacesMap({ me, meAvatar, places = [], onPick, draft, li
       if (me) points.push([me.lng, me.lat])
       for (const p of places) points.push([p.lng, p.lat])
       for (const part of line ?? []) points.push(...part)
+      for (const stop of stops ?? []) points.push([stop.lng, stop.lat])
     }
     if (points.length === 0) return
     const padding = { top: 150, bottom: bottomInset + 90, left: 60, right: rightInset + 60 }

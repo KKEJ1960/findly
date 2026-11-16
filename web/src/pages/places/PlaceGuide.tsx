@@ -21,7 +21,9 @@ import { useWakeLock } from '../../hooks/useWakeLock'
 import { visibleRoute } from '../../lib/navigation'
 import { distanceMeters, formatDistance, formatDuration, isInIleDeFrance } from '../../lib/geo'
 import { getPlace, recordVisit, type Place } from '../../lib/places'
-import { MODE_LABEL, navigationLinks, ROUTE_ERROR_TEXT, type RouteAccess, type RoutedMode } from '../../lib/route'
+import { MODE_LABEL, navigationLinks, ROUTE_ERROR_TEXT, type RideLeg, type RouteAccess, type RoutedMode } from '../../lib/route'
+import { kindOf, lineCode, NOUN, segmentStyles, transitStops } from '../../lib/transit'
+import { StopArrival, type StopTarget } from '../../components/StopArrival'
 import { levelHint, levelTopper, placeLevel } from '../../lib/fun'
 import { arrivedSound, audioReady, buzz, fanfare, stampSound, unlockAudio } from '../../lib/sound'
 import { speak, stopSpeaking, voiceSupported } from '../../lib/voice'
@@ -100,19 +102,28 @@ export function Guide({ place, access, backTo, event = false }: GuideProps) {
   const [reroute, setReroute] = useState(0)
   // Transports en commun : trajet vivant (temps réel, recalculé en avançant) ; autres modes : itinéraire classique.
   const transitMode = effectiveMode === 'transit'
+  // Transports : guidage à pied jusqu'au poteau / quai exact de l'arrêt où monter, puis la carte « tu y es ».
+  const [stopGuide, setStopGuide] = useState<StopTarget | null>(null)
+  const [atStop, setAtStop] = useState<StopTarget | null>(null)
+  const walkingToStop = transitMode && stopGuide !== null
+  const goal = walkingToStop ? stopGuide : place
+  const goalDistance = fix ? distanceMeters(fix, goal) : null
   const routeEnabled = !!fix && arrived === null && (distance ?? 0) >= LAST_METER_IN_M
-  const roadRoute = useRoute(routeAccess, fix, place, effectiveMode, routeEnabled && !transitMode, {
+  const roadRoute = useRoute(routeAccess, fix, goal, walkingToStop ? 'walk' : effectiveMode, (routeEnabled && !transitMode) || walkingToStop, {
     auto: !navigating,
     reroute,
+    target: walkingToStop ? `stop:${stopGuide.lat.toFixed(5)},${stopGuide.lng.toFixed(5)}` : '',
   })
   const transit = useTransitPlan(routeAccess, fix, place, routeEnabled && transitMode)
-  const route = transitMode ? transit : roadRoute
+  const route = transitMode && !walkingToStop ? transit : roadRoute
+  const plan = transitMode ? (transit.result?.transit?.plan ?? null) : null
+  const stops = plan ? transitStops(plan) : null
   const nav = useNavigation({
     active: navigating,
     route: route.result,
     fix,
-    mode: effectiveMode,
-    destination: text.destination,
+    mode: walkingToStop ? 'walk' : effectiveMode,
+    destination: walkingToStop ? `à l’arrêt ${stopGuide.name}` : text.destination,
     voice: navigating && voiceOn && (settings?.sound_enabled ?? true),
     onReroute: () => setReroute((r) => r + 1),
   })
@@ -131,7 +142,50 @@ export function Guide({ place, access, backTo, event = false }: GuideProps) {
   const quit = () => {
     stopSpeaking()
     setNavigating(false)
+    setStopGuide(null)
   }
+
+  /** « Guide-moi jusqu'à l'arrêt » : GPS à pied jusqu'au poteau / quai exact. */
+  const guideToStop = (ride: RideLeg, entrance: string | null) => {
+    if (!ride.from.coord) return
+    unlockAudio()
+    if (settings?.sound_enabled ?? true) speak(`C’est parti, direction l’arrêt ${ride.from.name}.`)
+    setAtStop(null)
+    setStopGuide({ ...ride.from.coord, name: ride.from.name, ride, entrance })
+    setNavigating(true)
+  }
+
+  // Arrivé au poteau : la carte « tu y es », ce qu'il faut chercher, et le prochain passage.
+  useEffect(() => {
+    if (!stopGuide || goalDistance === null || goalDistance > 25) return
+    const target = stopGuide
+    // eslint-disable-next-line react/set-state-in-effect -- réagit à la position GPS (système externe)
+    setStopGuide(null)
+    setNavigating(false)
+    setAtStop(target)
+    buzz([60, 40, 120])
+    if ((settings?.sound_enabled ?? true) && voiceOn) {
+      const ride = target.ride
+      speak(`Tu es à l’arrêt ${target.name}. Monte dans le ${NOUN[kindOf(ride.line)]} ${lineCode(ride.line)}, direction ${ride.direction}.`)
+    }
+  }, [stopGuide, goalDistance, settings?.sound_enabled, voiceOn])
+
+  // Une fois dans le bus / le train, la carte de l'arrêt s'efface.
+  const ridingNow = transit.riding
+  const showStop = atStop !== null && !ridingNow
+
+  // Dans le bus / le train : « Prochain arrêt : le tien » quand on approche de la descente.
+  const warned = useRef(new Set<string>())
+  const ridingTo = ridingNow?.to.coord ?? null
+  const toStopDistance = ridingTo && fix ? distanceMeters(fix, ridingTo) : null
+  useEffect(() => {
+    if (!ridingNow || toStopDistance === null || toStopDistance > 700) return
+    const key = `${ridingNow.line.label}|${ridingNow.arrival}`
+    if (warned.current.has(key)) return
+    warned.current.add(key)
+    buzz([120, 60, 120])
+    if (settings?.sound_enabled ?? true) speak(`Prochain arrêt : ${ridingNow.to.name}. Prépare-toi à descendre.`)
+  }, [ridingNow, toStopDistance, settings?.sound_enabled])
   const links = navigationLinks(place, effectiveMode)
   const [goOpen, setGoOpen] = useState(false)
 
@@ -139,13 +193,13 @@ export function Guide({ place, access, backTo, event = false }: GuideProps) {
   const [inLastMeter, setInLastMeter] = useState(false)
   const [lastMeterDismissed, setLastMeterDismissed] = useState(false)
   useEffect(() => {
-    if (distance === null || distance > LAST_METER_OUT_M) {
+    if (goalDistance === null || goalDistance > LAST_METER_OUT_M) {
       setInLastMeter(false)
       setLastMeterDismissed(false)
-    } else if (distance < LAST_METER_IN_M) {
+    } else if (goalDistance < LAST_METER_IN_M) {
       setInLastMeter(true)
     }
-  }, [distance])
+  }, [goalDistance])
 
   // ---------------------------------------------------------------- « Tu y es ! »
   const arriving = useRef(false)
@@ -234,8 +288,18 @@ export function Guide({ place, access, backTo, event = false }: GuideProps) {
   if (!fix) summary = <span className={search.muted}>Recherche de ta position…</span>
   else if (distance !== null && distance < LAST_METER_IN_M) summary = <span className={search.muted}>Tu es tout près : suis la flèche.</span>
   else if (route.outsideIdf) summary = <span className={search.muted}>Les transports sont calculés par ton appli GPS.</span>
+  else if (transitMode && showStop) summary = <StopArrival stop={atStop} state={transit} onBack={() => setAtStop(null)} />
   else if (transitMode && transit.result?.transit?.plan)
-    summary = <TransitPlanView state={transit} plan={transit.result.transit.plan} destination={text.au} onWalk={() => setMode('walk')} />
+    summary = (
+      <TransitPlanView
+        state={transit}
+        plan={transit.result.transit.plan}
+        destination={text.au}
+        onWalk={() => setMode('walk')}
+        me={fix}
+        onGuideToStop={guideToStop}
+      />
+    )
   else if (route.result) {
     summary = (
       <>
@@ -273,6 +337,8 @@ export function Guide({ place, access, backTo, event = false }: GuideProps) {
           places={[place]}
           line={line}
           dashed={!!birdLine}
+          segments={plan && !walkingToStop && route.result ? segmentStyles(plan, route.result.geometry.length) : null}
+          stops={stops}
           nav={navigating && nav.position ? { position: nav.position, heading: nav.heading, zoom: nav.zoom, top: 200, bottom: 130 } : null}
           fitKey={`${!!fix}|${effectiveMode}|${line ? line.length : 0}|${route.result?.duration ?? ''}`}
           bottomInset={isDesktop ? 0 : panelHeight}
@@ -285,7 +351,7 @@ export function Guide({ place, access, backTo, event = false }: GuideProps) {
           upcoming={nav.upcoming}
           remaining={nav.remaining}
           offRoute={nav.offRoute}
-          destination={text.destination}
+          destination={walkingToStop ? `à l’arrêt ${stopGuide.name}` : text.destination}
           voice={voiceOn}
           voiceAvailable={voiceSupported()}
           onToggleVoice={() => {
@@ -368,14 +434,14 @@ export function Guide({ place, access, backTo, event = false }: GuideProps) {
         </div>
       </Sheet>
 
-      {inLastMeter && !lastMeterDismissed && fix && distance !== null && (
+      {inLastMeter && !lastMeterDismissed && fix && goalDistance !== null && (
         <PlaceLastMeter
-          name={place.name}
-          icon={place.icon}
-          color={place.color}
+          name={walkingToStop ? `Arrêt ${stopGuide.name}` : place.name}
+          icon={walkingToStop ? 'flag' : place.icon}
+          color={walkingToStop ? (stopGuide.ride.line.color ?? place.color) : place.color}
           me={fix}
-          target={place}
-          distance={distance}
+          target={goal}
+          distance={goalDistance}
           accuracy={fix.accuracy}
           beepsEnabled={settings?.beeps_enabled ?? true}
           onClose={() => setLastMeterDismissed(true)}

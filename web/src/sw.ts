@@ -66,6 +66,8 @@ self.addEventListener('message', (event) => {
 // Notifications push (payload JSON de l'Edge Function send-push)
 // -----------------------------------------------------------------------------
 type PushPayload = {
+  /** Nouveautés non vues : chiffre sur l'icône de l'appli. */
+  badge?: number
   title?: string
   body?: string
   tag?: string
@@ -99,7 +101,10 @@ self.addEventListener('push', (event) => {
     actions: payload.actions,
     data: { ...payload.data, url: payload.url ?? '/' },
   }
-  event.waitUntil(self.registration.showNotification(payload.title ?? 'Findly', options))
+  // Chiffre sur l'icône de l'appli (Android, iPhone avec l'appli installée, ordinateur).
+  const nav = self.navigator as WorkerNavigator & { setAppBadge?: (n?: number) => Promise<void> }
+  const badge = typeof payload.badge === 'number' && payload.badge > 0 ? nav.setAppBadge?.(payload.badge).catch(() => {}) : undefined
+  event.waitUntil(Promise.all([self.registration.showNotification(payload.title ?? 'Findly', options), badge]))
 })
 
 // Clic (y compris sur les actions « Accepter » / « Refuser ») : ouvre la page de la

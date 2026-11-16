@@ -58,8 +58,19 @@ export type BusinessInput = {
   lng?: number | null
 }
 
+/** Vérifie le SIRET de ma fiche auprès de l'annuaire officiel (sans SIRET : rien). Jamais bloquant. */
+export async function verifySiret(business: Business): Promise<Business> {
+  if (!business.siret) return business
+  try {
+    const { check: verdict } = await invoke<{ check: Business['siret_check'] }>({ action: 'check-siret' })
+    return { ...business, siret_check: verdict }
+  } catch {
+    return business
+  }
+}
+
 export async function createBusiness(input: BusinessInput): Promise<Business> {
-  return check(
+  const created = check(
     await supabase.rpc('create_business', {
       p_name: input.name,
       p_contact_email: input.email,
@@ -72,12 +83,15 @@ export async function createBusiness(input: BusinessInput): Promise<Business> {
       p_lng: input.lng ?? null,
     }),
   ) as Business
+  return verifySiret(created)
 }
 
 type BusinessPatch = Partial<Pick<Business, 'name' | 'contact_email' | 'phone' | 'website' | 'siret' | 'address' | 'city' | 'lat' | 'lng' | 'logo_url'>>
 
 export async function updateBusiness(id: string, patch: BusinessPatch): Promise<Business> {
-  return check(await supabase.from('businesses').update(patch).eq('id', id).select('*').single()) as Business
+  const saved = check(await supabase.from('businesses').update(patch).eq('id', id).select('*').single()) as Business
+  // SIRET, nom ou adresse changés : le verdict a été effacé, on le refait.
+  return saved.siret && !saved.siret_check ? verifySiret(saved) : saved
 }
 
 // ------------------------------------------------------------------ Formules et paiements

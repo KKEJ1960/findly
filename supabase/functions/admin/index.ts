@@ -21,6 +21,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { viewUrls } from "../place-photo/logic.ts";
 import { stripe } from "../pro/stripe.ts";
+import { checkSiret } from "../pro/siret.ts";
 import { clearFailures, createSession, isLocked, recordFailure, safeEqual, verifyPassword, verifySession } from "./auth.ts";
 
 function requireEnv(name: string): string {
@@ -206,6 +207,14 @@ async function handle(action: string, body: Record<string, unknown>): Promise<un
       return rpc("admin_resolve_event_reports", { p_event_id: uuid(body.eventId), p_remove: body.remove === true });
     case "pro_businesses":
       return rpc("admin_list_businesses");
+    case "pro_check_siret": {
+      // Revérifier le SIRET d'une entreprise auprès de l'API publique de l'État.
+      const { data: b, error } = await db.from("businesses").select("id, name, siret, lat, lng").eq("id", uuid(body.id)).maybeSingle();
+      if (error || !b) throw new Error("business_not_found");
+      const check = b.siret ? await checkSiret(b.siret, { name: b.name, lat: b.lat, lng: b.lng }) : null;
+      await db.from("businesses").update({ siret_check: check }).eq("id", b.id);
+      return { check };
+    }
     case "pro_business_status":
       return rpc("admin_set_business_status", {
         p_id: uuid(body.id),

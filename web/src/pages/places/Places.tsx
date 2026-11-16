@@ -3,6 +3,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Avatar } from '../../components/Avatar'
 import { BadgeWatcher } from '../../components/Badges'
 import { DismissShared } from '../../components/DismissShared'
+import { PlannedOutings } from '../../components/PlannedOutings'
+import { useUnseen } from '../../realtime/unseenContext'
 import { Fanion } from '../../components/Fanion'
 import { Skeleton } from '../../components/Skeleton'
 import { StampCard } from '../../components/StampCard'
@@ -41,6 +43,7 @@ export default function Places() {
   const userId = session.user?.id ?? null
   const me = session.status === 'ready' ? session.profile : null
   const { places, error, offline, reload } = useMyPlaces(userId)
+  const unseen = useUnseen()
 
   // Carte hors connexion : en arrière-plan, quand des fanions ne sont pas encore couverts
   // (ou une fois par semaine), si l'appareil est en ligne et hors mode économie de données.
@@ -86,6 +89,7 @@ export default function Places() {
     setSavedMessage(null)
     try {
       await saveSharedPlace(item.place.id)
+      unseen.seen(`/lieux/${item.place.id}`)
       setShared((list) => (list ?? []).filter((s) => s.place.id !== item.place.id))
       setSavedMessage(`« ${item.place.name} » est maintenant dans ton carnet !`)
       await reload()
@@ -173,6 +177,8 @@ export default function Places() {
           Impossible de charger tes lieux.
         </p>
       )}
+
+      {userId && <PlannedOutings userId={userId} />}
 
       <div className={styles.segmented} role="tablist" aria-label="Affichage">
         <button type="button" role="tab" aria-selected={view === 'carnet'} className={styles.segment} onClick={() => setView('carnet')}>
@@ -265,13 +271,14 @@ export default function Places() {
                       onDismiss={async () => {
                         if (!userId) return
                         await dismissSharedPlace(item.place.id, userId)
+                        unseen.seen(`/lieux/${item.place.id}`)
                         setShared((list) => (list ?? []).filter((s) => s.place.id !== item.place.id))
                       }}
                     />
                     <StampCard
                       place={item.place}
                       thumbnail={photos[item.place.id]?.thumb}
-                      ribbon={newShared.includes(item.place.id) ? 'Nouveau !' : null}
+                      ribbon={newShared.includes(item.place.id) || unseen.has(`/lieux/${item.place.id}`) ? 'Nouveau !' : null}
                       distance={fix ? distanceMeters(fix, item.place) : null}
                       owner={
                         item.owner ? (

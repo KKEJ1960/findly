@@ -157,6 +157,11 @@
   font-weight: 900;
 }
 
+.outingFresh {
+  background: var(--danger);
+  color: #fff;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .plant:hover {
     background: var(--surface-2);

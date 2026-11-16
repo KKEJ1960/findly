@@ -1,0 +1,41 @@
+.box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 760px;
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.box strong {
+  font-size: 15px;
+}
+
+.box[data-tone='ok'] {
+  border-color: color-mix(in srgb, var(--success) 50%, transparent);
+}
+
+.box[data-tone='ok'] strong {
+  color: var(--success);
+}
+
+.box[data-tone='warn'] {
+  border-color: color-mix(in srgb, #f2c94c 55%, transparent);
+}
+
+.box[data-tone='warn'] strong {
+  color: #f2c94c;
+}
+
+.box[data-tone='bad'] {
+  border-color: color-mix(in srgb, var(--danger) 55%, transparent);
+}
+
+.box[data-tone='bad'] strong {
+  color: var(--danger);
+}

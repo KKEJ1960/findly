@@ -90,8 +90,48 @@ async function getSettings(ids: string[]): Promise<Map<string, RecipientSettings
   return new Map((data ?? []).map((s) => [s.user_id as string, s as RecipientSettings]));
 }
 
+/**
+ * Range les messages dans « ce que je n'ai pas encore vu » (table notifications), même pour
+ * qui a coupé les push : l'appli affiche alors les chiffres sur l'icône, les onglets et les éléments.
+ * Pas les réglages ni les mises à jour d'une recherche en cours (l'écran de recherche est déjà ouvert).
+ * Renvoie, par destinataire, le nombre de nouveautés non vues (chiffre de l'icône). Jamais bloquant.
+ */
+async function recordInbox(messages: PushMessage[]): Promise<Map<string, number>> {
+  const counts = new Map<string, number>();
+  const kept = messages.filter((m) => m.url.startsWith("/") && m.url !== "/parametres" && !m.url.startsWith("/recherche/") && m.data.type !== "test");
+  if (kept.length === 0) return counts;
+  try {
+    const now = new Date().toISOString();
+    const rows = kept.map((m) => ({
+      user_id: m.recipientId,
+      tag: m.tag.slice(0, 200),
+      kind: (m.data.type ?? "other").slice(0, 40),
+      target: m.url.slice(0, 300),
+      title: m.title.slice(0, 200),
+      body: m.body.slice(0, 500),
+      created_at: now,
+      seen_at: null,
+    }));
+    const { error } = await supabase.from("notifications").upsert(rows, { onConflict: "user_id,tag" });
+    if (error) throw error;
+    const since = new Date(Date.now() - 7 * 86_400_000).toISOString();
+    for (const userId of new Set(kept.map((m) => m.recipientId))) {
+      const { count } = await supabase
+        .from("notifications")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", userId)
+        .is("seen_at", null)
+        .gt("created_at", since);
+      counts.set(userId, count ?? 0);
+    }
+  } catch (err) {
+    console.error("send-push: boîte des nouveautés", err);
+  }
+  return counts;
+}
+
 // Envoie un message à tous les appareils du destinataire. Retourne le nombre d'envois réussis.
-async function sendToUser(msg: PushMessage): Promise<number> {
+async function sendToUser(msg: PushMessage, badge?: number): Promise<number> {
   const { data: subs, error } = await supabase
     .from("push_subscriptions")
     .select("id, endpoint, p256dh, auth")
@@ -107,6 +147,8 @@ async function sendToUser(msg: PushMessage): Promise<number> {
     requireInteraction: msg.requireInteraction ?? false,
     actions: msg.actions,
     data: msg.data,
+    // Chiffre sur l'icône de l'appli (nouveautés non vues).
+    ...(badge !== undefined ? { badge } : {}),
   });
 
   const results = await Promise.all(subs.map(async (sub) => {
@@ -155,8 +197,10 @@ Deno.serve(async (req) => {
   try {
     const ids = peopleInvolved(payload);
     const [names, settings] = await Promise.all([getNames(ids), getSettings(ids)]);
-    const messages = buildMessages(payload, names).filter((m) => shouldSend(m, settings.get(m.recipientId)));
-    const sent = await Promise.all(messages.map(sendToUser));
+    const built = buildMessages(payload, names);
+    const unseen = await recordInbox(built);
+    const messages = built.filter((m) => shouldSend(m, settings.get(m.recipientId)));
+    const sent = await Promise.all(messages.map((m) => sendToUser(m, unseen.get(m.recipientId))));
     return Response.json({ messages: messages.length, delivered: sent.reduce((a, b) => a + b, 0) });
   } catch (err) {
     console.error("send-push:", err);

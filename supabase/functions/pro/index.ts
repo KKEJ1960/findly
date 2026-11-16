@@ -13,6 +13,7 @@
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { signParams } from "../place-photo/logic.ts";
+import { checkSiret } from "./siret.ts";
 import { stripe, StripeError } from "./stripe.ts";
 
 function requireEnv(name: string): string {
@@ -66,6 +67,21 @@ function returnBase(request: Request): string {
   const origin = request.headers.get("origin") ?? "";
   if (!/^https?:\/\/[^/]+$/.test(origin)) throw new Failure(400, "invalid_origin");
   return origin;
+}
+
+// ------------------------------------------------------------------ SIRET
+/**
+ * Vérifie le SIRET de MA fiche (après l'avoir enregistrée) auprès de l'API publique de l'État.
+ * Le verdict est écrit par le serveur : l'entreprise le lit, ne peut pas le modifier.
+ */
+async function checkMySiret(authorization: string) {
+  const { data: b, error } = await userClient(authorization).from("businesses").select("id, name, siret, lat, lng").maybeSingle();
+  if (error) throw new Failure(401, "not_authenticated");
+  if (!b) throw new Failure(403, "business_required", "Crée d’abord la fiche de ton entreprise.");
+  const check = b.siret ? await checkSiret(b.siret, { name: b.name, lat: b.lat, lng: b.lng }) : null;
+  const { error: e2 } = await admin.from("businesses").update({ siret_check: check }).eq("id", b.id);
+  if (e2) throw new Error(`siret_check: ${e2.message}`);
+  return { check };
 }
 
 // ------------------------------------------------------------------ Envoi d'images (affiches, photos du studio, logo)
@@ -203,6 +219,8 @@ Deno.serve(async (request) => {
         return reply(200, await checkout(request, authorization, body));
       case "portal":
         return reply(200, await portal(request, authorization));
+      case "check-siret":
+        return reply(200, await checkMySiret(authorization));
       default:
         return reply(400, { error: "invalid_request" });
     }

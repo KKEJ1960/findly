@@ -3,6 +3,16 @@ import { call, errorText } from '../lib/api'
 import ui from '../styles/ui.module.css'
 import styles from './Pro.module.css'
 
+/** Verdict de l'annuaire officiel des entreprises (API Recherche d'entreprises). */
+type SiretCheck = {
+  status: 'verified' | 'name_mismatch' | 'closed' | 'not_found' | 'unavailable'
+  official_name: string | null
+  enseignes: string[]
+  official_address: string | null
+  distance_m: number | null
+  checked_at: string
+}
+
 type Pending = {
   id: string
   title: string
@@ -21,7 +31,7 @@ type Pending = {
   poster_url: string | null
   plan: string | null
   submitted_at: string
-  business: { id: string; name: string; email: string; siret: string | null; website: string | null }
+  business: { id: string; name: string; email: string; siret: string | null; website: string | null; siret_check: SiretCheck | null }
 }
 
 type Reported = { event_id: string; title: string; business: string | null; source: string; count: number; reasons: string[]; last: string }
@@ -33,6 +43,7 @@ type BusinessRow = {
   city: string
   siret: string | null
   website: string | null
+  siret_check: SiretCheck | null
   status: 'active' | 'suspended'
   suspended_reason: string | null
   plan: string | null
@@ -50,6 +61,38 @@ const euros = (c: number) => (c / 100).toLocaleString('fr-FR', { style: 'currenc
 const when = (iso: string) => new Date(iso).toLocaleString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
 type Tab = 'queue' | 'reports' | 'businesses'
+
+const SIRET_LABEL: Record<SiretCheck['status'], { tone: 'ok' | 'warn' | 'bad'; text: (c: SiretCheck) => string }> = {
+  verified: { tone: 'ok', text: (c) => `✓ SIRET vérifié : ${c.official_name ?? ''}` },
+  name_mismatch: { tone: 'warn', text: (c) => `⚠ Nom différent : l’annuaire dit « ${c.official_name ?? '?'} »${c.enseignes.length ? ` (enseigne ${c.enseignes.join(', ')})` : ''}` },
+  closed: { tone: 'bad', text: () => '✕ Établissement fermé selon l’annuaire' },
+  not_found: { tone: 'bad', text: () => '✕ SIRET introuvable dans l’annuaire officiel' },
+  unavailable: { tone: 'warn', text: () => '… Annuaire injoignable lors de la vérification' },
+}
+
+/** Verdict automatique sur le SIRET, avec le lien vers l'annuaire et « Revérifier ». */
+function SiretBadge({ siret, check, busy, onRecheck }: { siret: string | null; check: SiretCheck | null; busy: boolean; onRecheck: () => void }) {
+  if (!siret) return <span className={styles.siretNone}>Pas de SIRET : vérifie l’annonce de plus près</span>
+  const label = check ? SIRET_LABEL[check.status] : null
+  return (
+    <span className={styles.siret}>
+      <span className={label ? styles[`siret_${label.tone}`] : styles.siretNone}>{label ? label.text(check!) : `SIRET ${siret} pas encore vérifié`}</span>
+      {check?.official_address && <span className={ui.muted}>{check.official_address}</span>}
+      {check?.distance_m != null && check.distance_m > 3000 && (
+        <span className={styles.siret_warn}>⚠ Adresse déclarée à {Math.round(check.distance_m / 1000)} km de l’établissement officiel</span>
+      )}
+      <span>
+        <a className={styles.link} href={`https://annuaire-entreprises.data.gouv.fr/etablissement/${siret}`} target="_blank" rel="noreferrer">
+          SIRET {siret} dans l’annuaire
+        </a>
+        {' · '}
+        <button type="button" className={styles.linkButton} disabled={busy} onClick={onRecheck}>
+          {check ? 'Revérifier' : 'Vérifier'}
+        </button>
+      </span>
+    </span>
+  )
+}
 
 /** Findly Pro : valider les annonces, traiter les signalements, gérer les entreprises. */
 export default function Pro() {
@@ -153,15 +196,13 @@ export default function Pro() {
                   </p>
                   <div className={styles.business}>
                     <strong>{e.business.name}</strong>
-                    <span className={ui.muted}>
-                      {e.business.email}
-                      {e.business.siret ? ` · SIRET ${e.business.siret}` : ' · pas de SIRET'}
-                    </span>
-                    {e.business.siret && (
-                      <a className={styles.link} href={`https://annuaire-entreprises.data.gouv.fr/etablissement/${e.business.siret}`} target="_blank" rel="noreferrer">
-                        Vérifier le SIRET (annuaire officiel)
-                      </a>
-                    )}
+                    <span className={ui.muted}>{e.business.email}</span>
+                    <SiretBadge
+                      siret={e.business.siret}
+                      check={e.business.siret_check}
+                      busy={busy !== null}
+                      onRecheck={() => void run(`siret-${e.business.id}`, () => call('pro_check_siret', { id: e.business.id }), 'SIRET vérifié auprès de l’annuaire officiel.')}
+                    />
                     {e.business.website && (
                       <a className={styles.link} href={e.business.website} target="_blank" rel="noreferrer">
                         {e.business.website}
@@ -250,8 +291,14 @@ export default function Pro() {
                       <span className={ui.muted}>
                         {b.email}
                         {b.city ? ` · ${b.city}` : ''}
-                        {b.siret ? ` · ${b.siret}` : ''}
                       </span>
+                      <br />
+                      <SiretBadge
+                        siret={b.siret}
+                        check={b.siret_check}
+                        busy={busy !== null}
+                        onRecheck={() => void run(`siret-${b.id}`, () => call('pro_check_siret', { id: b.id }), 'SIRET vérifié auprès de l’annuaire officiel.')}
+                      />
                     </td>
                     <td>{b.plan && (b.subscription_status === 'active' || b.subscription_status === 'trialing') ? PLAN[b.plan] : '—'}</td>
                     <td className={ui.num}>

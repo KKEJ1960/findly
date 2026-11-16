@@ -13,7 +13,8 @@
     "test:admin": "node scripts/e2e-admin.mjs",
     "test:events": "node scripts/e2e-events.mjs",
     "test:pro": "node scripts/e2e-pro.mjs",
-    "test:pro-live": "node scripts/e2e-pro-live.mjs"
+    "test:pro-live": "node scripts/e2e-pro-live.mjs",
+    "test:transit": "node scripts/e2e-transit.mjs"
   },
   "devDependencies": {
     "@supabase/supabase-js": "^2.118.0",

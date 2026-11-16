@@ -12,6 +12,7 @@ import { Skeleton } from '../components/Skeleton'
 import { useHomeData } from '../hooks/useHomeData'
 import { useNow } from '../hooks/useNow'
 import { useOutingTeaser } from '../hooks/useOutingTeaser'
+import { useUnseen } from '../realtime/unseenContext'
 import type { Friend } from '../lib/api'
 import { hasChosenName } from '../lib/people'
 import { useSession } from '../session/useSession'
@@ -23,6 +24,8 @@ export default function Home() {
   const [sheetOpen, setSheetOpen] = useState(false)
   const [confirmFriend, setConfirmFriend] = useState<Friend | null>(null)
   const outings = useOutingTeaser(session.status === 'ready')
+  // Nouveautés Sortir (invitations, sorties près de mes fanions) pas encore ouvertes.
+  const freshOutings = useUnseen().countUnder('/sortir')
   const today = new Date(useNow(60_000))
 
   const openPicker = (friend: Friend | null) => {
@@ -77,12 +80,20 @@ export default function Home() {
             <span className={styles.plantText}>
               <span className={styles.plantTitle}>{outings ? 'Ça bouge à tes fanions' : 'Sortir'}</span>
               <span className={styles.plantSub}>
-                {outings
-                  ? `${outings} rendez-vous cette semaine`
-                  : 'Ce qui se passe à tes coins préférés'}
+                {freshOutings > 0
+                  ? `${freshOutings} nouveauté${freshOutings > 1 ? 's' : ''} à voir`
+                  : outings
+                    ? `${outings} rendez-vous cette semaine`
+                    : 'Ce qui se passe à tes coins préférés'}
               </span>
             </span>
-            {outings ? <span className={styles.outingCount}>{outings > 99 ? '99+' : outings}</span> : null}
+            {freshOutings > 0 ? (
+              <span className={`${styles.outingCount} ${styles.outingFresh}`} aria-label={`${freshOutings} nouveautés`}>
+                {freshOutings > 9 ? '9+' : freshOutings}
+              </span>
+            ) : outings ? (
+              <span className={styles.outingCount}>{outings > 99 ? '99+' : outings}</span>
+            ) : null}
             <span className={styles.plantArrow} aria-hidden="true">
               ›
             </span>

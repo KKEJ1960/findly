@@ -1,0 +1,169 @@
+/* Mes sorties prévues : des billets, pas des fanions (couleur jaune « sortie », temporaire). */
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+  font-size: 20px;
+}
+
+.count {
+  min-width: 24px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #f2c94c;
+  color: var(--on-accent);
+  font-size: 14px;
+  font-weight: 900;
+  text-align: center;
+}
+
+.sub {
+  margin: -6px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  overflow: hidden;
+  border: 2px dashed rgba(242, 201, 76, 0.55);
+  border-radius: var(--r-card);
+  background: var(--surface);
+}
+
+.live {
+  border-style: solid;
+  border-color: var(--success);
+}
+
+.main {
+  display: flex;
+  gap: 14px;
+  padding: 14px 16px 10px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.date {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  width: 52px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--text);
+  color: var(--on-accent);
+  transform: rotate(-3deg);
+}
+
+.weekday {
+  width: 100%;
+  padding: 2px 0;
+  background: #f2c94c;
+  font-size: 11px;
+  font-weight: 900;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.day {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.month {
+  padding-bottom: 3px;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.when {
+  color: #f2c94c;
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.live .when {
+  color: var(--success);
+}
+
+.name {
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.where {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  padding: 0 16px 14px 82px;
+}
+
+.go,
+.remove {
+  min-height: 40px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.go {
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.remove {
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+}
+
+.remove:disabled {
+  opacity: 0.5;
+}
