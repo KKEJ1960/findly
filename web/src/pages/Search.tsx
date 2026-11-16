@@ -20,6 +20,7 @@ import { useLiveSearch } from '../hooks/useLiveSearch'
 import { useNow } from '../hooks/useNow'
 import { useRoute } from '../hooks/useRoute'
 import { useTransitPlan } from '../hooks/useTransitPlan'
+import { segmentStyles, transitStops } from '../lib/transit'
 import { isLive, useSearchDetails } from '../hooks/useSearchDetails'
 import { ApiError, endSearch, extendSession, markFound, respondExtension, type SearchDetails } from '../lib/api'
 import {
@@ -371,6 +372,8 @@ function Live({ details, now }: { details: SearchDetails; now: number }) {
         ? visibleRoute(route.result.geometry, nav.snap, !nav.offRoute)
         : route.result.geometry
       : null
+  // Transports : tronçons aux couleurs des lignes et repères « Monte ici / Change ici / Descends ici ».
+  const transitPlan = transitMode ? (transit.result?.transit?.plan ?? null) : null
   const remaining = new Date(expires_at).getTime() - now
   const links = peerPos ? navigationLinks(peerPos, effectiveMode) : null
 
@@ -447,6 +450,8 @@ function Live({ details, now }: { details: SearchDetails; now: number }) {
           }}
           line={line}
           dashed={!!plane}
+          segments={transitPlan && route.result ? segmentStyles(transitPlan, route.result.geometry.length) : null}
+          stops={transitPlan ? transitStops(transitPlan) : null}
           bottomInset={isDesktop ? 0 : panelHeight}
           rightInset={isDesktop ? 380 : 0}
           nav={navigating && nav.position ? { position: nav.position, heading: nav.heading, zoom: nav.zoom, top: 200, bottom: 130 } : null}

@@ -10,6 +10,8 @@ import { circlePolygon, type LatLng } from '../lib/geo'
 import { initials } from '../lib/people'
 import { addBuildings, followCamera, NavPuck, setNavStyle, type NavView } from './mapNavigation'
 import styles from './SearchMap.module.css'
+import { stopMarkerElement } from './transitMarkers'
+import type { TransitStop } from '../lib/transit'
 
 setWorkerUrl(workerUrl)
 
@@ -59,6 +61,10 @@ type Props = {
   rightInset?: number
   /** Guidage pas à pas : caméra qui suit, flèche à la place de mon avatar. */
   nav?: NavView | null
+  /** Transports : couleur de chaque tronçon (ligne de bus, RER…) ou marche en pointillés. */
+  segments?: { color: string | null; walk: boolean }[] | null
+  /** Transports : où monter, où changer, où descendre. */
+  stops?: TransitStop[] | null
 }
 
 const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] }
@@ -80,7 +86,7 @@ export function markerElement(person: MapPerson, isMe: boolean): HTMLElement {
   return el
 }
 
-export default function SearchMap({ me, peer, line, dashed = false, fitKey, bottomInset, rightInset = 0, nav = null }: Props) {
+export default function SearchMap({ me, peer, line, dashed = false, fitKey, bottomInset, rightInset = 0, nav = null, segments = null, stops = null }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibre | null>(null)
   const markersRef = useRef<{ me: Marker | null; peer: Marker | null }>({ me: null, peer: null })
@@ -88,6 +94,7 @@ export default function SearchMap({ me, peer, line, dashed = false, fitKey, bott
   const [followed, setFollowed] = useState(true) // recadrage auto tant que l'utilisateur ne déplace pas la carte
   const [failed, setFailed] = useState(false)
   const puck = useRef<NavPuck | null>(null)
+  const stopMarkers = useRef<Marker[]>([])
 
   // ------------------------------------------------------------------ Création de la carte
   useEffect(() => {
@@ -141,8 +148,19 @@ export default function SearchMap({ me, peer, line, dashed = false, fitKey, bott
         id: 'route',
         type: 'line',
         source: 'route',
+        filter: ['!=', ['get', 'walk'], true],
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': ACCENT, 'line-width': 5 },
+        // Transports : chaque tronçon à la couleur de sa ligne (RER A rouge, M14 violet…).
+        paint: { 'line-color': ['coalesce', ['get', 'color'], ACCENT], 'line-width': 5 },
+      })
+      // Marche vers / entre les arrêts : pointillés clairs, bien distincts des lignes.
+      map.addLayer({
+        id: 'route-walk',
+        type: 'line',
+        source: 'route',
+        filter: ['==', ['get', 'walk'], true],
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': '#F7F2EA', 'line-width': 4, 'line-dasharray': [0.1, 1.8] },
       })
       setReady(true)
     })
@@ -204,13 +222,42 @@ export default function SearchMap({ me, peer, line, dashed = false, fitKey, bott
   }, [ready, zoneKey])
 
   // ------------------------------------------------------------------ Tracé
+  const segmentsKey = (segments ?? []).map((g) => `${g.color}:${g.walk}`).join('|')
   useEffect(() => {
     const map = mapRef.current
     const source = map?.getSource<GeoJSONSource>('route')
     if (!ready || !map || !source) return
-    source.setData(line ? { type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: line } } : EMPTY)
+    source.setData(
+      line
+        ? {
+            type: 'FeatureCollection',
+            features: line.map((coordinates, i) => ({
+              type: 'Feature',
+              properties: { color: segments?.[i]?.color ?? null, walk: segments?.[i]?.walk ?? false },
+              geometry: { type: 'LineString', coordinates },
+            })),
+          }
+        : EMPTY,
+    )
     map.setPaintProperty('route', 'line-dasharray', dashed ? [1.5, 1.5] : [1, 0])
-  }, [ready, line, dashed])
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- segmentsKey résume les couleurs (tableau recréé à chaque rendu)
+  }, [ready, line, dashed, segmentsKey])
+
+  // ------------------------------------------------------------------ Arrêts (transports)
+  const stopsKey = (stops ?? []).map((s) => `${s.role}:${s.lat.toFixed(5)},${s.lng.toFixed(5)}:${s.line.label}`).join('|')
+  useEffect(() => {
+    const map = mapRef.current
+    if (!ready || !map) return
+    for (const m of stopMarkers.current) m.remove()
+    stopMarkers.current = (stops ?? []).map((stop) =>
+      new Marker({ element: stopMarkerElement(stop), anchor: 'bottom' }).setLngLat([stop.lng, stop.lat]).addTo(map),
+    )
+    return () => {
+      for (const m of stopMarkers.current) m.remove()
+      stopMarkers.current = []
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- recréés seulement quand les arrêts changent
+  }, [ready, stopsKey])
 
   // ------------------------------------------------------------------ Guidage
   const navOn = nav !== null
@@ -243,13 +290,16 @@ export default function SearchMap({ me, peer, line, dashed = false, fitKey, bott
     if (me.position) points.push([me.position.lng, me.position.lat])
     if (peer.position) points.push([peer.position.lng, peer.position.lat])
     for (const part of line ?? []) points.push(...part)
+    for (const stop of stops ?? []) points.push([stop.lng, stop.lat])
     if (points.length === 0) return
     if (points.length === 1) {
       map.easeTo({ center: points[0], zoom: Math.max(map.getZoom(), 14) })
       return
     }
     const bounds = points.reduce((b, p) => b.extend(p), new LngLatBounds(points[0], points[0]))
-    map.fitBounds(bounds, { padding: { top: 110, bottom: bottomInset + 70, left: 50, right: rightInset + 50 }, maxZoom: 16, duration: 600 })
+    // Repères d'arrêts : étiquettes au-dessus et de part et d'autre du point, à garder dans l'écran.
+    const side = stops?.length ? 110 : 50
+    map.fitBounds(bounds, { padding: { top: stops?.length ? 170 : 110, bottom: bottomInset + 70, left: side, right: rightInset + side }, maxZoom: 16, duration: 600 })
     // Recadre sur un nouvel élément (fitKey), pas à chaque petit déplacement.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fitKey, followed, ready, bottomInset > 0, rightInset, navOn])
