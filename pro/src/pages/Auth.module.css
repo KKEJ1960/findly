@@ -16,9 +16,16 @@
 }
 
 .logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-family: var(--font-display);
   font-size: 22px;
   font-weight: 800;
+}
+
+.logo img {
+  flex: none;
 }
 
 .logo span {

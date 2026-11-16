@@ -3,6 +3,33 @@ import type { BusinessInput } from '../lib/api'
 import { PlacePicker } from './PlacePicker'
 import ui from '../styles/ui.module.css'
 
+/**
+ * Un SIRET : 14 chiffres dont le dernier est une clé de contrôle (formule de Luhn),
+ * ce qui attrape la plupart des fautes de frappe. Exception : La Poste (SIREN 356000000).
+ */
+export function siretCheck(raw: string): 'empty' | 'incomplete' | 'too_long' | 'invalid' | 'ok' {
+  const digits = raw.replace(/\s/g, '')
+  if (!digits) return 'empty'
+  if (/\D/.test(digits)) return 'invalid'
+  if (digits.length < 14) return 'incomplete'
+  if (digits.length > 14) return 'too_long'
+  if (digits.startsWith('356000000')) return [...digits].reduce((a, d) => a + Number(d), 0) % 5 === 0 ? 'ok' : 'invalid'
+  const sum = [...digits].reverse().reduce((acc, d, i) => {
+    let n = Number(d)
+    if (i % 2 === 1) n = n * 2 > 9 ? n * 2 - 9 : n * 2
+    return acc + n
+  }, 0)
+  return sum % 10 === 0 ? 'ok' : 'invalid'
+}
+
+const SIRET_HINT = {
+  empty: 'Recommandé : tes annonces sont validées plus vite.',
+  incomplete: '',
+  too_long: 'Trop de chiffres : un SIRET en compte 14.',
+  invalid: 'Ce numéro n’existe pas : vérifie-le sur ton extrait Kbis ou sur annuaire-entreprises.data.gouv.fr.',
+  ok: 'Numéro valide ✓',
+} as const
+
 type Props = {
   initial: BusinessInput
   submitLabel: string
@@ -20,13 +47,18 @@ export function BusinessForm({ initial, submitLabel, onSubmit }: Props) {
     setForm((f) => ({ ...f, ...patch }))
   }
 
+  const siretDigits = (form.siret ?? '').replace(/\s/g, '')
+  const siretStatus = siretCheck(siretDigits)
+
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     setBusy(true)
     setError(null)
     try {
       const siret = (form.siret ?? '').replace(/\s/g, '')
-      if (siret && !/^\d{14}$/.test(siret)) throw new Error('Le SIRET compte 14 chiffres.')
+      const status = siretCheck(siret)
+      if (status === 'incomplete' || status === 'too_long') throw new Error('Le SIRET compte 14 chiffres.')
+      if (status === 'invalid') throw new Error(SIRET_HINT.invalid)
       if (form.website && !/^https?:\/\//i.test(form.website)) throw new Error('L’adresse du site commence par https://')
       await onSubmit({ ...form, siret })
       setSaved(true)
@@ -58,8 +90,18 @@ export function BusinessForm({ initial, submitLabel, onSubmit }: Props) {
         </label>
         <label className={ui.field}>
           SIRET
-          <input className={ui.input} inputMode="numeric" value={form.siret ?? ''} onChange={(e) => set({ siret: e.target.value })} placeholder="14 chiffres" />
-          <small>Recommandé : tes annonces sont validées plus vite.</small>
+          <input
+            className={ui.input}
+            inputMode="numeric"
+            autoComplete="off"
+            value={form.siret ?? ''}
+            onChange={(e) => set({ siret: e.target.value.replace(/[^\d ]/g, '') })}
+            placeholder="14 chiffres, ex. 732 829 320 00074"
+            aria-invalid={siretStatus === 'invalid' || siretStatus === 'too_long' || undefined}
+          />
+          <small className={siretStatus === 'ok' ? ui.okText : siretStatus === 'invalid' || siretStatus === 'too_long' ? ui.errorText : undefined}>
+            {siretStatus === 'incomplete' ? `${siretDigits.length} / 14 chiffres` : SIRET_HINT[siretStatus]}
+          </small>
         </label>
       </div>
       <div className={ui.field}>
