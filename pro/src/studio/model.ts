@@ -114,7 +114,8 @@ export function fill(text: string, facts: EventFacts): string {
     .replaceAll('{heure}', facts.time || '20:00')
     .replaceAll('{lieu}', facts.venue || 'Le lieu')
     .replaceAll('{ville}', facts.city || 'Ta ville')
-    .replaceAll('{prix}', facts.price || 'Entrée libre')
+    // Jamais de prix inventé : sans prix renseigné, la pastille prix est retirée (voir fillDesign).
+    .replaceAll('{prix}', facts.price)
     .replaceAll('{jour}', facts.day || '21')
     .replaceAll('{mois}', facts.month || 'JUIN')
     .replaceAll('{jourSemaine}', facts.weekday || 'SAMEDI')
@@ -123,9 +124,10 @@ export function fill(text: string, facts: EventFacts): string {
 export function fillDesign(design: Design, facts: EventFacts): Design {
   return {
     ...design,
-    layers: design.layers.map((l) =>
-      l.kind === 'text' ? { ...l, text: fill(l.text, facts) } : l.kind === 'sticker' ? { ...l, text: fill(l.text, facts) } : l,
-    ),
+    layers: design.layers
+      // Un élément qui n'affiche que le prix, sans prix connu : on ne le met pas (pas de fausse promesse).
+      .filter((l) => !(l.kind !== 'image' && !facts.price.trim() && l.text.trim() === '{prix}'))
+      .map((l) => (l.kind === 'text' ? { ...l, text: fill(l.text, facts) } : l.kind === 'sticker' ? { ...l, text: fill(l.text, facts) } : l)),
   }
 }
 

@@ -154,6 +154,8 @@ function Editor({
   }
 
   // Ce qui manque avant de pouvoir promouvoir.
+  // Avant l'affiche : ce qu'elle doit afficher.
+  const infoMissing = [draft.title.trim().length < 3 && 'le titre', !draft.starts_at && 'la date'].filter(Boolean) as string[]
   const missing = [
     draft.title.trim().length < 3 && 'un titre',
     (!draft.starts_at || !draft.ends_at) && 'la date et l’heure',
@@ -386,7 +388,15 @@ function Editor({
           <div className={ui.stack}>
             <h2 className={ui.cardTitle}>L’affiche, c’est ce qui fait venir les gens.</h2>
             <p className={ui.muted}>Ouvre le studio : modèles prêts à l’emploi, tes photos, des polices d’affiche, des stickers. Tout se déplace du bout du doigt.</p>
-            <button type="button" className={ui.primary} onClick={() => setStudio(true)} disabled={!editable}>
+            {!draft.poster_url && infoMissing.length > 0 && (
+              <p className={ui.muted}>
+                Ajoute d’abord {infoMissing.join(' et ')} : l’affiche se remplit avec, et ne doit jamais annoncer une fausse date.{' '}
+                <button type="button" className={ui.link} onClick={() => setStep(0)}>
+                  Compléter les infos
+                </button>
+              </p>
+            )}
+            <button type="button" className={ui.primary} onClick={() => setStudio(true)} disabled={!editable || (!draft.poster_url && infoMissing.length > 0)}>
               {draft.poster_url ? 'Retoucher l’affiche' : 'Ouvrir le studio'}
             </button>
             {draft.poster_url && (

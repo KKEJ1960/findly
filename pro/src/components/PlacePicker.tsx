@@ -1,8 +1,12 @@
-import { Map as MapLibre, Marker } from 'maplibre-gl'
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
+import { Map as MapLibre, Marker, setWorkerUrl } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { useEffect, useRef, useState } from 'react'
 import { searchAddress, type Place } from '../lib/geo'
 import styles from './PlacePicker.module.css'
+
+// La carte dessine dans un « worker » : on lui indique où le trouver (sinon la carte reste vide).
+setWorkerUrl(workerUrl)
 
 type Props = {
   lat: number | null

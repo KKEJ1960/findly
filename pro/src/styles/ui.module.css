@@ -361,3 +361,16 @@
   color: var(--muted);
   font-weight: 700;
 }
+
+/* Lien dans une phrase (bouton qui ressemble à un lien). */
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
