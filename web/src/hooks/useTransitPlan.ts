@@ -19,6 +19,11 @@ const MIN_REPLAN_MS = 45_000
 const ROUTINE_REPLAN_MS = 180_000
 /** On a bougé de plus de 400 m depuis le dernier calcul : nouveau trajet depuis ici. */
 const MOVED_M = 400
+/**
+ * La destination a beaucoup bougé (position de l'ami d'abord connue à la ville près, puis au
+ * quartier près) : nouveau trajet tout de suite, sans attendre les 45 s.
+ */
+const TARGET_JUMP_M = 1_000
 /** Prochains passages : rafraîchis toutes les 30 s quand le départ approche. */
 const DEPARTURES_MS = 30_000
 
@@ -51,7 +56,7 @@ export function useTransitPlan(access: RouteAccess | undefined, me: LatLng | nul
   const [plannedAt, setPlannedAt] = useState<number | null>(null)
   const [tick, setTick] = useState(0)
   const [now, setNow] = useState(() => Date.now())
-  const last = useRef<{ at: number; from: LatLng } | null>(null)
+  const last = useRef<{ at: number; from: LatLng; to: LatLng } | null>(null)
   const inFlight = useRef(false)
   const meRef = useRef(me)
   const toRef = useRef(to)
@@ -99,25 +104,27 @@ export function useTransitPlan(access: RouteAccess | undefined, me: LatLng | nul
     if (!enabled || !access || !from || !target || outsideIdf || inFlight.current) return
     const prev = last.current
     const since = prev ? Date.now() - prev.at : Infinity
-    if (prev && since < MIN_REPLAN_MS) return
+    const targetShift = prev ? distanceMeters(prev.to, target) : Infinity
+    const jumped = targetShift > TARGET_JUMP_M
+    if (prev && since < MIN_REPLAN_MS && !jumped) return
     // Dans le bus / le train : on ne recalcule pas, sauf si le trajet est vieux de 10 min.
-    if (ridingKey && since < 600_000) return
+    if (ridingKey && since < 600_000 && !jumped) return
     const firstDeparture = plan?.legs.find((l): l is RideLeg => l.kind === 'ride')?.departure
     const missed = !!firstDeparture && Date.parse(firstDeparture) < Date.now() - 30_000 && !ridingKey
-    const moved = prev ? distanceMeters(prev.from, from) > MOVED_M : true
+    const moved = prev ? distanceMeters(prev.from, from) > MOVED_M || targetShift > MOVED_M : true
     if (prev && !missed && !moved && since < ROUTINE_REPLAN_MS) return
 
     inFlight.current = true
     setLoading(!result)
     fetchRoute(access, from, target, 'transit')
       .then((r) => {
-        last.current = { at: Date.now(), from }
+        last.current = { at: Date.now(), from, to: target }
         setResult(r)
         setPlannedAt(Date.now())
         setError(null)
       })
       .catch((err: unknown) => {
-        last.current = { at: Date.now(), from }
+        last.current = { at: Date.now(), from, to: target }
         setError(err instanceof RouteError ? err.code : 'unknown')
       })
       .finally(() => {
@@ -125,7 +132,7 @@ export function useTransitPlan(access: RouteAccess | undefined, me: LatLng | nul
         setLoading(false)
       })
     // eslint-disable-next-line react-hooks/exhaustive-deps -- évalué à chaque tic / position, la règle décide
-  }, [enabled, accessKey, tick, me === null, to === null, outsideIdf, ridingKey, me?.lat, me?.lng])
+  }, [enabled, accessKey, tick, me === null, to === null, outsideIdf, ridingKey, me?.lat, me?.lng, to?.lat, to?.lng])
 
   // ---------------------------------------------------------------- Prochains passages
   const nextKey = nextRide?.from.id ? `${nextRide.from.id}|${nextRide.lineId}|${nextRide.direction}` : ''

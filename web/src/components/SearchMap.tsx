@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react'
 import { avatarBackground, renderAvatar, sanitizeAvatarConfig } from '../lib/avatar'
 import { circlePolygon, type LatLng } from '../lib/geo'
 import { initials } from '../lib/people'
-import { addBuildings, followCamera, NavPuck, setNavStyle, type NavView } from './mapNavigation'
+import { addBuildings, fitPadding, resetNavCamera, followCamera, NavPuck, setNavStyle, type NavView } from './mapNavigation'
 import styles from './SearchMap.module.css'
 import { declutterStops, stopMarkerElement } from './transitMarkers'
 import type { TransitStop } from '../lib/transit'
@@ -293,6 +293,10 @@ export default function SearchMap({ me, peer, line, dashed = false, fitKey, bott
     if (peer.position) points.push([peer.position.lng, peer.position.lat])
     for (const part of line ?? []) points.push(...part)
     for (const stop of stops ?? []) points.push([stop.lng, stop.lat])
+    // Fin du guidage : la caméra est encore inclinée en 3D et garde ses marges de suivi
+    // (haut et bas de l'écran) ; on la remet à plat et sans marge avant de cadrer, sinon le
+    // trajet se retrouve caché sous la fiche ou la carte vise l'horizon.
+    resetNavCamera(map)
     if (points.length === 0) return
     if (points.length === 1) {
       map.easeTo({ center: points[0], zoom: Math.max(map.getZoom(), 14) })
@@ -301,7 +305,7 @@ export default function SearchMap({ me, peer, line, dashed = false, fitKey, bott
     const bounds = points.reduce((b, p) => b.extend(p), new LngLatBounds(points[0], points[0]))
     // Repères d'arrêts : étiquettes au-dessus et de part et d'autre du point, à garder dans l'écran.
     const side = stops?.length ? 110 : 50
-    map.fitBounds(bounds, { padding: { top: stops?.length ? 170 : 110, bottom: bottomInset + 70, left: side, right: rightInset + side }, maxZoom: 16, duration: 600 })
+    map.fitBounds(bounds, { padding: fitPadding(map, { top: stops?.length ? 170 : 110, bottom: bottomInset + (stops?.length ? 24 : 70), left: side, right: rightInset + side }), maxZoom: 16, duration: 600 })
     // Recadre sur un nouvel élément (fitKey), pas à chaque petit déplacement.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fitKey, followed, ready, bottomInset > 0, rightInset, navOn])

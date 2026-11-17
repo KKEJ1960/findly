@@ -11,7 +11,7 @@ import { circlePolygon, type LatLng } from '../lib/geo'
 import type { PlaceIconName } from '../lib/places'
 import { fanionMarkerHtml } from './Fanion'
 import { levelTopper } from '../lib/fun'
-import { addBuildings, followCamera, NavPuck, setNavStyle, type NavView } from './mapNavigation'
+import { addBuildings, fitPadding, resetNavCamera, followCamera, NavPuck, setNavStyle, type NavView } from './mapNavigation'
 import { declutterStops, stopMarkerElement } from './transitMarkers'
 import type { TransitStop } from '../lib/transit'
 import { MAP_ATTRIBUTION, markerElement, recolorBase, STYLE_URL } from './SearchMap'
@@ -386,7 +386,11 @@ export default function PlacesMap({ me, meAvatar, places = [], onPick, draft, li
       for (const stop of stops ?? []) points.push([stop.lng, stop.lat])
     }
     if (points.length === 0) return
-    const padding = { top: 150, bottom: bottomInset + 90, left: 60, right: rightInset + 60 }
+    // Fin du guidage : la caméra est encore inclinée en 3D et garde ses marges de suivi
+    // (haut et bas de l'écran) ; on la remet à plat et sans marge avant de cadrer, sinon le
+    // trajet se retrouve caché sous la fiche ou la carte vise l'horizon.
+    resetNavCamera(map)
+    const padding = fitPadding(map, { top: 150, bottom: bottomInset + (stops?.length ? 24 : 90), left: stops?.length ? 110 : 60, right: rightInset + (stops?.length ? 110 : 60) })
     if (points.length === 1) {
       map.easeTo({ center: points[0], zoom: draft ? 17 : Math.max(map.getZoom(), 15), padding, duration: 500 })
       return

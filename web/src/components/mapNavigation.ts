@@ -82,3 +82,30 @@ export function followCamera(map: MapLibre, view: NavView, rightInset: number, d
     easing: (t) => t,
   })
 }
+
+type Padding = { top: number; bottom: number; left: number; right: number }
+
+/**
+ * Marges de cadrage qui tiennent dans la carte. Quand la fiche du bas couvre presque tout
+ * l'écran, des marges trop grandes font dézoomer la carte à l'extrême ou la décalent ailleurs :
+ * on garde toujours au moins `min` px de carte visible, en réduisant d'abord la marge du haut.
+ */
+export function fitPadding(map: MapLibre, pad: Padding, min = 140): Padding {
+  const { clientWidth: w, clientHeight: h } = map.getContainer()
+  const fit = (a: number, b: number, size: number): [number, number] => {
+    const room = size - min
+    if (a + b <= room) return [a, b]
+    const a2 = Math.max(16, room - b)
+    return a2 + b <= room ? [a2, b] : [16, Math.max(0, room - 16)]
+  }
+  const [top, bottom] = fit(pad.top, pad.bottom, h)
+  const [left, right] = fit(pad.left, pad.right, w)
+  return { top, bottom, left, right }
+}
+
+/** Caméra de guidage (inclinée, marges de suivi) remise à plat avant un cadrage classique. */
+export function resetNavCamera(map: MapLibre) {
+  const p = map.getPadding()
+  if (map.getPitch() !== 0 || map.getBearing() !== 0 || p.top || p.bottom || p.left || p.right)
+    map.jumpTo({ pitch: 0, bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 } })
+}
