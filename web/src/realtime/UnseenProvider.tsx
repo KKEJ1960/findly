@@ -77,6 +77,14 @@ export function UnseenProvider({ children }: { children: ReactNode }) {
       byTab,
       has: (path) => paths.has(path),
       countUnder: (prefix) => visible.filter((u) => pathOf(u.target).startsWith(prefix)).length,
+      pathsUnder: (prefix) => [
+        ...new Set(
+          [...visible]
+            .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+            .map((u) => pathOf(u.target))
+            .filter((p) => p.startsWith(prefix)),
+        ),
+      ],
       seen,
     }
   }, [visible, seen])

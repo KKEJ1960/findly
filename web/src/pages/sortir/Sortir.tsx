@@ -23,6 +23,7 @@ import {
   type EventRow,
 } from '../../lib/events'
 import { firstName } from '../../lib/people'
+import { useUnseen } from '../../realtime/unseenContext'
 import { useSession } from '../../session/useSession'
 import search from '../search.module.css'
 import ui from '../ui.module.css'
@@ -70,17 +71,32 @@ export default function Sortir() {
   const names = useMemo(() => new Map((friends ?? []).map((f) => [f.id, f])), [friends])
   const events = useMemo(() => (mine.status === 'ready' ? mine.data : []), [mine])
 
+  // Les sorties qu'on vient de me signaler et que je n'ai pas encore ouvertes, la plus récente en premier.
+  const { pathsUnder } = useUnseen()
+  const freshPaths = pathsUnder('/sortir/')
+  const freshKey = freshPaths.join('|')
+  const fresh = useMemo(() => {
+    const byId = new Map(events.map((e) => [e.id, e]))
+    return freshKey
+      .split('|')
+      .map((p) => byId.get(p.slice('/sortir/'.length)))
+      .filter((e): e is EventAtPlaceRow => !!e)
+  }, [events, freshKey])
+
   // Le journal, jour par jour (« En ce moment », « Ce soir », « Demain », « Samedi 22 novembre »…).
   const days = useMemo(() => {
     const groups: { heading: string; items: EventAtPlaceRow[] }[] = []
+    const shown = new Set(fresh.map((e) => e.id))
     for (const e of events) {
+      if (shown.has(e.id)) continue
       const heading = dayOf(e, now).heading
       const last = groups[groups.length - 1]
       if (last && last.heading === heading) last.items.push(e)
       else groups.push({ heading, items: [e] })
     }
+    if (fresh.length) groups.unshift({ heading: fresh.length > 1 ? 'Nouveaux pour toi' : 'Nouveau pour toi', items: fresh })
     return groups
-  }, [events, now])
+  }, [events, fresh, now])
 
   const exclude = useMemo(() => new Set(events.map((e) => e.id)), [events])
 

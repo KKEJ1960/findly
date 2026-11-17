@@ -10,11 +10,13 @@ export type UnseenValue = {
   has: (path: string) => boolean
   /** Nombre de nouveautés dont la page commence par ce chemin (« /sortir »). */
   countUnder: (prefix: string) => number
+  /** Les pages qui ont du nouveau sous ce chemin, de la plus récente à la plus ancienne. */
+  pathsUnder: (prefix: string) => string[]
   /** J'ai ouvert cette page : ses nouveautés sont vues. */
   seen: (path: string) => void
 }
 
-const EMPTY: UnseenValue = { total: 0, byTab: { home: 0, friends: 0, places: 0 }, has: () => false, countUnder: () => 0, seen: () => {} }
+const EMPTY: UnseenValue = { total: 0, byTab: { home: 0, friends: 0, places: 0 }, has: () => false, countUnder: () => 0, pathsUnder: () => [], seen: () => {} }
 
 export const UnseenContext = createContext<UnseenValue>(EMPTY)
 

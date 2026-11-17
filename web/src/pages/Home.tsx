@@ -87,13 +87,12 @@ export default function Home() {
                     : 'Ce qui se passe à tes coins préférés'}
               </span>
             </span>
-            {freshOutings > 0 ? (
+            {/* Une pastille seulement pour du nouveau : le nombre de rendez-vous est déjà écrit dans le texte. */}
+            {freshOutings > 0 && (
               <span className={`${styles.outingCount} ${styles.outingFresh}`} aria-label={`${freshOutings} nouveautés`}>
                 {freshOutings > 9 ? '9+' : freshOutings}
               </span>
-            ) : outings ? (
-              <span className={styles.outingCount}>{outings > 99 ? '99+' : outings}</span>
-            ) : null}
+            )}
             <span className={styles.plantArrow} aria-hidden="true">
               ›
             </span>
