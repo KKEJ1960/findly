@@ -23,7 +23,7 @@ const json = {
         display_informations: { commercial_mode: 'Bus', code: '18', color: '00814F', text_color: 'FFFFFF', direction: 'Saint-Germain-en-Laye (Gare)' },
         geojson: { coordinates: [[2.0457, 48.9291], [2.0459, 48.9327]] } },
       { type: 'transfer', duration: 180, from: sp('stop_point:IDFM:2', 'Gare de Poissy', 48.9327, 2.0459), to: sp('stop_point:IDFM:3', 'Poissy', 48.9330, 2.0462),
-        path: [{ length: 40, name: 'Place de la République' }, { length: 20, name: '', vias: [{ access_point: { name: 'Accès 1 - Place de la République' }, is_entrance: true }] }],
+        path: [{ length: 40, name: 'Place de la République' }, { length: 20, name: '', vias: [{ access_point: { name: 'Accès 1 - Place de la République', coord: { lat: '48.9329', lon: '2.0460' } }, is_entrance: true }] }],
         geojson: { coordinates: [[2.0459, 48.9327], [2.0462, 48.933]], properties: [{ length: 60 }] } },
       { type: 'public_transport', duration: 1200, from: sp('stop_point:IDFM:3', 'Poissy', 48.9330, 2.0462), to: sp('stop_point:IDFM:4', 'La Défense', 48.8919, 2.2389),
         departure_date_time: '20261116T142000', arrival_date_time: '20261116T144000', stop_date_times: [{}, {}, {}],
@@ -39,6 +39,16 @@ check(rides[0].from.coord?.lat === 48.9291 && rides[0].from.coord?.lng === 2.045
 check(rides[1].to.coord?.lat === 48.8919, 'position exacte de l’arrêt de descente')
 const walkToRer = legs.find((l) => l.kind === 'walk' && l.entrance)
 check(walkToRer?.entrance === 'Accès 1 - Place de la République', 'entrée de gare à prendre', walkToRer?.entrance)
+check(walkToRer?.entranceCoord?.lat === 48.9329 && walkToRer?.entranceCoord?.lng === 2.046, 'position exacte de l’entrée de gare', JSON.stringify(walkToRer?.entranceCoord))
+
+// L'arrêt proche de chez moi plutôt qu'un arrêt à 12 min à pied, sauf s'il fait arriver bien plus tard.
+const trip = (type, walk, arrival) => ({
+  type, arrival_date_time: arrival,
+  sections: [{ type: 'street_network', duration: walk }, { type: 'public_transport', duration: 600 }],
+})
+const far = trip('best', 720, '20261116T144000')
+check(logic.pickJourney([far, trip('less_fallback_walk', 120, '20261116T144500')]).type === 'less_fallback_walk', 'arrêt proche (2 min à pied, +5 min à l’arrivée) préféré à l’arrêt lointain (12 min)')
+check(logic.pickJourney([far, trip('less_fallback_walk', 120, '20261116T152000')]).type === 'best', 'arrêt proche ignoré s’il fait arriver 40 min plus tard')
 check(legs[0].kind === 'walk' && legs[0].toCoord?.lat === 48.9291, 'fin de la première marche = l’arrêt')
 check(logic.coordOf({ coord: { lat: '0', lon: '0' } }) === null && logic.coordOf({}) === null, 'coordonnées absentes ou nulles ignorées')
 

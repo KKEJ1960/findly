@@ -128,7 +128,7 @@ async function compute(req: RouteRequest): Promise<unknown> {
     // Transports : uniquement si les DEUX positions sont en Île-de-France.
     if (!isInIleDeFrance(req.from) || !isInIleDeFrance(req.to)) throw new Failure(422, "transit_outside_idf");
     // data_freshness=realtime : heures réelles (retards, suppressions) quand le réseau les publie.
-    const url = `${PRIM_JOURNEYS}?from=${req.from.lng};${req.from.lat}&to=${req.to.lng};${req.to.lat}&count=4&data_freshness=realtime`;
+    const url = `${PRIM_JOURNEYS}?from=${req.from.lng};${req.from.lat}&to=${req.to.lng};${req.to.lat}&count=6&data_freshness=realtime`;
     const headers = { apiKey: PRIM_API_KEY, Accept: "application/json" };
     // _access_points : les entrées des gares et stations (« Accès 2 - rue X ») dans le chemin à pied.
     // Si le réseau refuse ce réglage, on redemande sans (le trajet compte plus que l'entrée).

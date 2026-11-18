@@ -352,6 +352,41 @@ export function cleanDirection(value: unknown): string {
   return raw;
 }
 
+/** Marche (secondes) avant de monter dans le premier bus / train. */
+// deno-lint-ignore no-explicit-any
+export function walkToFirstStop(journey: any): number {
+  let total = 0;
+  // deno-lint-ignore no-explicit-any
+  for (const s of (Array.isArray(journey?.sections) ? journey.sections : []) as any[]) {
+    if (s?.type === "public_transport") break;
+    if (s?.type === "street_network" || s?.type === "crow_fly" || s?.type === "transfer") total += typeof s.duration === "number" ? s.duration : 0;
+  }
+  return total;
+}
+
+/**
+ * Le trajet à proposer parmi ceux avec bus / train. Le « meilleur » du réseau est celui qui
+ * arrive le plus tôt, quitte à marcher 12 min jusqu'à un arrêt lointain alors qu'il y en a un
+ * en bas de chez soi. Ici, la marche jusqu'au premier arrêt compte double : l'arrêt proche
+ * l'emporte, sauf s'il fait arriver nettement plus tard.
+ */
+// deno-lint-ignore no-explicit-any
+export function pickJourney(withRide: any[]): any | null {
+  // deno-lint-ignore no-explicit-any
+  let best: any = null;
+  let bestCost = Infinity;
+  for (const j of withRide) {
+    const arrival = Date.parse(parisToIso(j?.arrival_date_time) ?? "");
+    if (!Number.isFinite(arrival)) continue;
+    const cost = arrival / 1000 + 2 * walkToFirstStop(j);
+    if (cost < bestCost) {
+      best = j;
+      bestCost = cost;
+    }
+  }
+  return best ?? withRide.find((j) => j?.type === "best") ?? withRide[0] ?? null;
+}
+
 export function parsePrimJourneys(json: unknown): RouteResult | null {
   // deno-lint-ignore no-explicit-any
   const journeys: any[] = Array.isArray((json as any)?.journeys) ? (json as any).journeys : [];
@@ -362,7 +397,7 @@ export function parsePrimJourneys(json: unknown): RouteResult | null {
   const hasRide = (j: any) => Array.isArray(j?.sections) && j.sections.some((s: any) => s?.type === "public_transport");
   const withRide = journeys.filter(hasRide);
   const walking = journeys.filter((j) => !hasRide(j) && typeof j?.duration === "number").sort((a, b) => a.duration - b.duration)[0] ?? null;
-  const journey = withRide.find((j) => j?.type === "best") ?? withRide[0] ?? journeys.find((j) => j?.type === "best") ?? journeys[0];
+  const journey = pickJourney(withRide) ?? journeys.find((j) => j?.type === "best") ?? journeys[0];
   if (typeof journey?.duration !== "number") return null;
   // deno-lint-ignore no-explicit-any
   const disruptions: any[] = Array.isArray((json as any)?.disruptions) ? (json as any).disruptions : [];
