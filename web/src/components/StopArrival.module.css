@@ -23,6 +23,23 @@
   font-weight: 900;
 }
 
+.pin {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: var(--line);
+  color: var(--line-text);
+}
+
+.where {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
 .kicker {
   display: block;
   color: var(--muted);

@@ -34,6 +34,20 @@
   color: #c2410c;
 }
 
+/* Entrée de station : repère sombre, point carré (une porte), pour ne pas le confondre avec le quai. */
+.entrance .card {
+  background: #121110;
+  color: #f7f2ea;
+}
+
+.entrance .role {
+  color: #3ee0b0;
+}
+
+.entrance .dot {
+  border-radius: 4px;
+}
+
 .row {
   display: flex;
   align-items: center;

@@ -21,9 +21,9 @@ import { useWakeLock } from '../../hooks/useWakeLock'
 import { visibleRoute } from '../../lib/navigation'
 import { distanceMeters, formatDistance, formatDuration, isInIleDeFrance } from '../../lib/geo'
 import { getPlace, recordVisit, type Place } from '../../lib/places'
-import { MODE_LABEL, navigationLinks, ROUTE_ERROR_TEXT, type RideLeg, type RouteAccess, type RoutedMode } from '../../lib/route'
-import { kindOf, lineCode, NOUN, segmentStyles, transitStops } from '../../lib/transit'
-import { StopArrival, type StopTarget } from '../../components/StopArrival'
+import { MODE_LABEL, navigationLinks, ROUTE_ERROR_TEXT, type RideLeg, type RouteAccess, type RoutedMode, type TransitLeg } from '../../lib/route'
+import { kindOf, lineCode, NOUN, segmentStyles, transitStops, type TransitStop } from '../../lib/transit'
+import { StopArrival, StopFinder, type StopTarget } from '../../components/StopArrival'
 import { levelHint, levelTopper, placeLevel } from '../../lib/fun'
 import { arrivedSound, audioReady, buzz, fanfare, stampSound, unlockAudio } from '../../lib/sound'
 import { speak, stopSpeaking, voiceSupported } from '../../lib/voice'
@@ -102,28 +102,25 @@ export function Guide({ place, access, backTo, event = false }: GuideProps) {
   const [reroute, setReroute] = useState(0)
   // Transports en commun : trajet vivant (temps réel, recalculé en avançant) ; autres modes : itinéraire classique.
   const transitMode = effectiveMode === 'transit'
-  // Transports : guidage à pied jusqu'au poteau / quai exact de l'arrêt où monter, puis la carte « tu y es ».
+  // Transports : « Où prendre mon bus ? » — une carte claire jusqu'au poteau / à l'entrée de la
+  // station (stopGuide), puis la carte « tu y es » en arrivant (atStop).
   const [stopGuide, setStopGuide] = useState<StopTarget | null>(null)
   const [atStop, setAtStop] = useState<StopTarget | null>(null)
   const walkingToStop = transitMode && stopGuide !== null
   const goal = walkingToStop ? stopGuide : place
   const goalDistance = fix ? distanceMeters(fix, goal) : null
   const routeEnabled = !!fix && arrived === null && (distance ?? 0) >= LAST_METER_IN_M
-  const roadRoute = useRoute(routeAccess, fix, goal, walkingToStop ? 'walk' : effectiveMode, (routeEnabled && !transitMode) || walkingToStop, {
-    auto: !navigating,
-    reroute,
-    target: walkingToStop ? `stop:${stopGuide.lat.toFixed(5)},${stopGuide.lng.toFixed(5)}` : '',
-  })
+  const roadRoute = useRoute(routeAccess, fix, place, effectiveMode, routeEnabled && !transitMode, { auto: !navigating, reroute, target: '' })
   const transit = useTransitPlan(routeAccess, fix, place, routeEnabled && transitMode)
-  const route = transitMode && !walkingToStop ? transit : roadRoute
+  const route = transitMode ? transit : roadRoute
   const plan = transitMode ? (transit.result?.transit?.plan ?? null) : null
   const stops = plan ? transitStops(plan) : null
   const nav = useNavigation({
     active: navigating,
     route: route.result,
     fix,
-    mode: walkingToStop ? 'walk' : effectiveMode,
-    destination: walkingToStop ? `à l’arrêt ${stopGuide.name}` : text.destination,
+    mode: effectiveMode,
+    destination: text.destination,
     voice: navigating && voiceOn && (settings?.sound_enabled ?? true),
     onReroute: () => setReroute((r) => r + 1),
   })
@@ -145,14 +142,20 @@ export function Guide({ place, access, backTo, event = false }: GuideProps) {
     setStopGuide(null)
   }
 
-  /** « Guide-moi jusqu'à l'arrêt » : GPS à pied jusqu'au poteau / quai exact. */
-  const guideToStop = (ride: RideLeg, entrance: string | null) => {
+  /** « Guide-moi jusqu'à l'arrêt » : la carte claire de l'arrêt (et de l'entrée de la station). */
+  const guideToStop = (ride: RideLeg, walk: Extract<TransitLeg, { kind: 'walk' }> | null) => {
     if (!ride.from.coord) return
     unlockAudio()
-    if (settings?.sound_enabled ?? true) speak(`C’est parti, direction l’arrêt ${ride.from.name}.`)
+    if (settings?.sound_enabled ?? true) speak(`Ton arrêt : ${ride.from.name}.${walk?.entrance ? ` Entre par ${walk.entrance}.` : ''}`)
     setAtStop(null)
-    setStopGuide({ ...ride.from.coord, name: ride.from.name, ride, entrance })
-    setNavigating(true)
+    setStopGuide({
+      ...ride.from.coord,
+      name: ride.from.name,
+      ride,
+      entrance: walk?.entrance ?? null,
+      entranceCoord: walk?.entranceCoord ?? null,
+      walkGeometry: walk?.geometry ?? null,
+    })
   }
 
   // Arrivé au poteau : la carte « tu y es », ce qu'il faut chercher, et le prochain passage.
@@ -288,6 +291,7 @@ export function Guide({ place, access, backTo, event = false }: GuideProps) {
   if (!fix) summary = <span className={search.muted}>Recherche de ta position…</span>
   else if (distance !== null && distance < LAST_METER_IN_M) summary = <span className={search.muted}>Tu es tout près : suis la flèche.</span>
   else if (route.outsideIdf) summary = <span className={search.muted}>Les transports sont calculés par ton appli GPS.</span>
+  else if (walkingToStop) summary = <StopFinder stop={stopGuide} state={transit} me={fix} onBack={() => setStopGuide(null)} />
   else if (transitMode && showStop) summary = <StopArrival stop={atStop} state={transit} onBack={() => setAtStop(null)} />
   else if (transitMode && transit.result?.transit?.plan)
     summary = (
@@ -328,19 +332,38 @@ export function Guide({ place, access, backTo, event = false }: GuideProps) {
   // En guidage : la partie déjà parcourue s'efface derrière moi.
   const line = route.result ? (navigating ? visibleRoute(route.result.geometry, nav.snap, !nav.offRoute) : route.result.geometry) : birdLine
 
+  // « Où prendre mon bus ? » : seulement moi, le chemin à pied, l'entrée de la station et l'arrêt.
+  let stopMap: { line: [number, number][][]; stops: TransitStop[] } | null = null
+  if (walkingToStop) {
+    const s = stopGuide
+    const rail = ['metro', 'rer', 'train'].includes(kindOf(s.ride.line))
+    const door = rail && s.entrance && s.entranceCoord ? s.entranceCoord : null
+    const walk = s.walkGeometry !== null ? route.result?.geometry[s.walkGeometry] : undefined
+    const straight: [number, number][] = [...(fix ? [[fix.lng, fix.lat] as [number, number]] : []), ...(door ? [[door.lng, door.lat] as [number, number]] : []), [s.lng, s.lat]]
+    const base = { line: s.ride.line, direction: s.ride.direction }
+    stopMap = {
+      line: [walk && walk.length > 1 ? walk : straight],
+      stops: [
+        { ...base, lat: s.lat, lng: s.lng, role: 'board', name: s.name },
+        ...(door && s.entrance ? [{ ...base, lat: door.lat, lng: door.lng, role: 'entrance' as const, name: s.entrance }] : []),
+      ],
+    }
+  }
+
   return (
     <div className={search.mapScreen} style={{ ['--map-panel-height' as string]: `${isDesktop ? 0 : panelHeight}px` }}>
       <Suspense fallback={null}>
         <PlacesMap
           me={fix}
           meAvatar={me ? { name: me.display_name, color: me.avatar_color, config: me.avatar_config } : null}
-          places={[place]}
-          line={line}
-          dashed={!!birdLine}
-          segments={plan && !walkingToStop && route.result ? segmentStyles(plan, route.result.geometry.length) : null}
-          stops={stops}
+          places={stopMap ? [] : [place]}
+          line={stopMap ? stopMap.line : line}
+          dashed={!stopMap && !!birdLine}
+          segments={stopMap ? [{ color: null, walk: true }] : plan && route.result ? segmentStyles(plan, route.result.geometry.length) : null}
+          stops={stopMap ? stopMap.stops : stops}
           nav={navigating && nav.position ? { position: nav.position, heading: nav.heading, zoom: nav.zoom, top: 200, bottom: 130 } : null}
-          fitKey={`${!!fix}|${effectiveMode}|${line ? line.length : 0}|${route.result?.duration ?? ''}`}
+          fitKey={stopMap ? `stop|${stopGuide?.name}|${!!fix}` : `${!!fix}|${effectiveMode}|${line ? line.length : 0}|${route.result?.duration ?? ''}`}
+          fitMaxZoom={stopMap ? 18 : 16}
           bottomInset={isDesktop ? 0 : panelHeight}
           rightInset={isDesktop ? 380 : 0}
         />
@@ -351,7 +374,7 @@ export function Guide({ place, access, backTo, event = false }: GuideProps) {
           upcoming={nav.upcoming}
           remaining={nav.remaining}
           offRoute={nav.offRoute}
-          destination={walkingToStop ? `à l’arrêt ${stopGuide.name}` : text.destination}
+          destination={text.destination}
           voice={voiceOn}
           voiceAvailable={voiceSupported()}
           onToggleVoice={() => {
@@ -374,7 +397,7 @@ export function Guide({ place, access, backTo, event = false }: GuideProps) {
       </header>
 
       <section ref={panelRef} className={search.panel} aria-label="Guidage" hidden={navigating}>
-        <div className={styles.guideFanion}>
+        <div className={styles.guideFanion} hidden={walkingToStop}>
           <Fanion icon={place.icon} color={place.color} size={40} />
           <span>
             <span className={search.bigValue}>{distance !== null ? formatDistance(distance) : '—'}</span>
@@ -383,7 +406,7 @@ export function Guide({ place, access, backTo, event = false }: GuideProps) {
         </div>
         {fix && <AccuracyWarning accuracy={fix.accuracy} />}
 
-        <div className={search.chips} role="radiogroup" aria-label="Moyen de transport">
+        <div className={search.chips} role="radiogroup" aria-label="Moyen de transport" hidden={walkingToStop}>
           {MODES.map((m) => (
             <button key={m} type="button" role="radio" aria-checked={effectiveMode === m} className={search.chip} onClick={() => setMode(m)}>
               {MODE_LABEL[m]}
@@ -395,7 +418,7 @@ export function Guide({ place, access, backTo, event = false }: GuideProps) {
           {summary}
         </div>
 
-        <div className={search.panelActions}>
+        <div className={search.panelActions} hidden={walkingToStop}>
           {canNavigate ? (
             <>
               <button type="button" className={`${ui.primary} ${search.grow}`} onClick={start}>

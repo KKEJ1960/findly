@@ -1,4 +1,4 @@
-// Carte des lieux (chargée en différé, comme la carte de recherche) :
+﻿// Carte des lieux (chargée en différé, comme la carte de recherche) :
 //   - « planter » : ma position, son cercle de précision et le fanion à déplacer ;
 //   - « carnet » : tous mes fanions, regroupés quand ils sont nombreux ;
 //   - « guidage » : ma position, le fanion et l'itinéraire.
@@ -53,6 +53,8 @@ type Props = {
   segments?: { color: string | null; walk: boolean }[] | null
   /** Transports : les arrêts où monter, changer et descendre. */
   stops?: TransitStop[] | null
+  /** Zoom maximal du cadrage (plus fort pour un petit trajet à pied jusqu'à l'arrêt). */
+  fitMaxZoom?: number
 }
 
 /** Élément d'un fanion ; le pied du mât est le point d'ancrage. */
@@ -66,7 +68,7 @@ function fanionElement(place: Pick<MapPlace, 'icon' | 'color' | 'name' | 'visits
 // Pied du mât : x = 14/64 de la largeur, en bas.
 const FANION_OFFSET: [number, number] = [FANION_SIZE / 2 - (14 / 64) * FANION_SIZE, (3 / 80) * FANION_HEIGHT]
 
-export default function PlacesMap({ me, meAvatar, places = [], onPick, draft, line = null, dashed = false, fitKey, bottomInset = 0, rightInset = 0, nav = null, fog = false, segments = null, stops = null }: Props) {
+export default function PlacesMap({ me, meAvatar, places = [], onPick, draft, line = null, dashed = false, fitKey, bottomInset = 0, rightInset = 0, nav = null, fog = false, segments = null, stops = null, fitMaxZoom = 16 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibre | null>(null)
   const meMarker = useRef<Marker | null>(null)
@@ -396,7 +398,7 @@ export default function PlacesMap({ me, meAvatar, places = [], onPick, draft, li
       return
     }
     const bounds = points.reduce((b, p) => b.extend(p), new LngLatBounds(points[0], points[0]))
-    map.fitBounds(bounds, { padding, maxZoom: 16, duration: 600 })
+    map.fitBounds(bounds, { padding, maxZoom: fitMaxZoom, duration: 600 })
     // eslint-disable-next-line react-hooks/exhaustive-deps -- recadre sur fitKey, pas à chaque mouvement
   }, [ready, fitKey, followed, bottomInset, rightInset, navOn])
 
@@ -405,7 +407,7 @@ export default function PlacesMap({ me, meAvatar, places = [], onPick, draft, li
       <div ref={containerRef} className={base.map} />
       {failed && <p className={base.failed}>La carte ne peut pas s’afficher sur cet appareil.</p>}
       {!followed && (
-        <button type="button" className={`${base.recenter} ${styles.recenter}`} onClick={() => setFollowed(true)}>
+        <button type="button" className={`${base.recenter} ${styles.recenter} ${navOn ? base.recenterNav : ''}`} onClick={() => setFollowed(true)}>
           Recentrer
         </button>
       )}

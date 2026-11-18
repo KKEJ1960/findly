@@ -30,6 +30,8 @@ export type TransitLeg =
     toCoord?: Point | null;
     /** Entrée / sortie de station à prendre (« Accès 2 - Rue de Rivoli »), quand le réseau la connaît. */
     entrance?: string | null;
+    /** Position exacte de cette entrée. */
+    entranceCoord?: Point | null;
   }
   | { kind: "wait"; duration: number }
   | {
@@ -294,6 +296,23 @@ export function entranceOf(section: any): string | null {
   return null;
 }
 
+/** Position de cette entrée de station (pour la montrer sur la carte), si le réseau la donne. */
+// deno-lint-ignore no-explicit-any
+export function entranceCoordOf(section: any): Point | null {
+  // deno-lint-ignore no-explicit-any
+  const path: any[] = Array.isArray(section?.path) ? section.path : [];
+  for (const item of path) {
+    // deno-lint-ignore no-explicit-any
+    const vias: any[] = Array.isArray(item?.vias) ? item.vias : [];
+    for (const via of vias) {
+      const name = text(via?.access_point?.name ?? via?.name);
+      if (!name || via?.is_entrance === false) continue;
+      return coordOf(via?.access_point ?? via);
+    }
+  }
+  return null;
+}
+
 export function cleanStop(value: unknown): string {
   const raw = text(value) ?? "Arrêt";
   const m = /^(.*?)\s*\(([^)]*)\)$/.exec(raw);
@@ -400,6 +419,7 @@ export function parsePrimJourneys(json: unknown): RouteResult | null {
           geometry: geomIndex,
           toCoord: coordOf(section.to),
           entrance: entranceOf(section),
+          entranceCoord: entranceCoordOf(section),
         });
       }
     } else if (section?.type === "waiting" && duration > 0) {

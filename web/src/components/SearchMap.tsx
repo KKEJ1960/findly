@@ -1,4 +1,4 @@
-// Carte MapLibre (chargée en différé : ce module n'est importé que par l'écran de recherche).
+﻿// Carte MapLibre (chargée en différé : ce module n'est importé que par l'écran de recherche).
 // Fond OpenFreeMap (gratuit, sans clé), style sombre recoloré aux couleurs de Findly.
 import 'maplibre-gl/dist/maplibre-gl.css'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
@@ -315,7 +315,7 @@ export default function SearchMap({ me, peer, line, dashed = false, fitKey, bott
       <div ref={containerRef} className={styles.map} />
       {failed && <p className={styles.failed}>La carte ne peut pas s’afficher sur cet appareil.</p>}
       {!followed && (
-        <button type="button" className={styles.recenter} onClick={() => setFollowed(true)}>
+        <button type="button" className={`${styles.recenter} ${navOn ? styles.recenterNav : ''}`} onClick={() => setFollowed(true)}>
           Recentrer
         </button>
       )}

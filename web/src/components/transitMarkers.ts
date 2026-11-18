@@ -4,13 +4,13 @@ import type { Map as MapLibre, Marker } from 'maplibre-gl'
 import { kindOf, lineCode, PICTO, type TransitStop } from '../lib/transit'
 import styles from './transitMarkers.module.css'
 
-const ROLE: Record<TransitStop['role'], string> = { board: 'Monte ici', transfer: 'Change ici', alight: 'Descends ici' }
+const ROLE: Record<TransitStop['role'], string> = { board: 'Monte ici', transfer: 'Change ici', alight: 'Descends ici', entrance: 'Entre ici' }
 
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
 
 export function stopMarkerElement(stop: TransitStop): HTMLElement {
   const el = document.createElement('div')
-  el.className = `${styles.stop} ${styles[stop.role]}`
+  el.className = `${styles.stop} ${styles[stop.role] ?? ''}`
   el.style.setProperty('--line', stop.line.color ?? '#FF5A1F')
   el.style.setProperty('--line-text', stop.line.textColor ?? '#121110')
   const picto = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PICTO[kindOf(stop.line)]}</svg>`

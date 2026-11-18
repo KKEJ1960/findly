@@ -30,7 +30,8 @@ export const PICTO: Record<TransitKind, string> = {
 /** « RER A » → « A », « Bus 258 » → « 258 ». */
 export const lineCode = (line: TransitLine) => line.label.replace(/^(Bus|Train|RER|Métro|Metro|Tram)\s+/i, '')
 
-export type StopRole = 'board' | 'alight' | 'transfer'
+/** « entrance » : l'entrée de la station à prendre pour rejoindre le quai (métro, RER, train). */
+export type StopRole = 'board' | 'alight' | 'transfer' | 'entrance'
 
 /** Un arrêt à montrer sur la carte : où monter, où changer, où descendre. */
 export type TransitStop = {

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useNow } from '../hooks/useNow'
 import { distanceMeters, formatDistance } from '../lib/geo'
 import type { TransitState } from '../hooks/useTransitPlan'
-import type { RideLeg, TransitLine, TransitPlan } from '../lib/route'
+import type { RideLeg, TransitLeg, TransitLine, TransitPlan } from '../lib/route'
 import { kindOf, lineCode, NOUN, PICTO, type TransitKind } from '../lib/transit'
 import styles from './TransitPlanView.module.css'
 
@@ -79,7 +79,7 @@ type Props = {
   /** Ma position : distance jusqu'à l'arrêt où monter. */
   me?: { lat: number; lng: number } | null
   /** « Guide-moi jusqu'à l'arrêt » : GPS à pied jusqu'au poteau / quai exact (avec l'entrée de station à prendre). */
-  onGuideToStop?: (ride: RideLeg, entrance: string | null) => void
+  onGuideToStop?: (ride: RideLeg, walk: Extract<TransitLeg, { kind: 'walk' }> | null) => void
 }
 
 /**
@@ -179,7 +179,7 @@ export function TransitPlanView({ state, plan, destination, onWalk, me = null, o
       ) : null}
 
       {!riding && nextRide && onGuideToStop && nextRide.from.coord && (
-        <button type="button" className={styles.guideStop} onClick={() => onGuideToStop(nextRide, entrance)}>
+        <button type="button" className={styles.guideStop} onClick={() => onGuideToStop(nextRide, walkBefore?.kind === 'walk' ? walkBefore : null)}>
           <Picto kind="walk" size={22} />
           <span>
             <strong>Guide-moi jusqu’à l’arrêt</strong>

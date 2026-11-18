@@ -40,6 +40,12 @@
   border-color: var(--text);
 }
 
+/* En guidage, le bandeau des consignes occupe le haut : « Recentrer » passe juste au-dessus du bas. */
+.recenter.recenterNav {
+  top: auto;
+  bottom: calc(env(safe-area-inset-bottom) + 132px);
+}
+
 .recenter {
   position: absolute;
   top: calc(env(safe-area-inset-top) + 76px);

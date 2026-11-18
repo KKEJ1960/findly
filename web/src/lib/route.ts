@@ -40,6 +40,8 @@ export type TransitLeg =
       toCoord?: { lat: number; lng: number } | null
       /** Entrée de station à prendre (« Accès 2 - Rue de Rivoli »), quand le réseau la connaît. */
       entrance?: string | null
+      /** Position exacte de cette entrée (serveur récent). */
+      entranceCoord?: { lat: number; lng: number } | null
     }
   | { kind: 'wait'; duration: number }
   | {
