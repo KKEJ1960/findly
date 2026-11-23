@@ -53,7 +53,7 @@
   text-decoration: none;
 }
 
-/* Développement uniquement : message technique replié. */
+/* Message technique replié (complet en développement, court en ligne). */
 .details {
   width: 100%;
   max-width: 440px;
