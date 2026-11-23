@@ -1,4 +1,4 @@
-import { useState } from 'react'
+﻿import { useState } from 'react'
 import { Link } from 'react-router'
 import { AppHeader } from '../components/AppHeader'
 import { Fanion } from '../components/Fanion'
@@ -67,9 +67,15 @@ export default function Home() {
           <RequestsBanner count={requestCount} />
 
           {friends === null ? (
-            <Skeleton height={84} className={styles.ctaSkeleton} />
+            <Skeleton height={188} className={styles.ctaSkeleton} />
           ) : (
-            <FindCTA openSearch={openSearch} hasFriends={friends.length > 0} onStart={() => openPicker(null)} />
+            <FindCTA
+              openSearch={openSearch}
+              hasFriends={friends.length > 0}
+              onStart={() => openPicker(null)}
+              me={session.status === 'ready' ? session.profile : null}
+              friends={friends}
+            />
           )}
 
           <Link to="/sortir" className={`${styles.plant} ${styles.outing}`}>

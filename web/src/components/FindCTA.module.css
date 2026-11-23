@@ -1,31 +1,237 @@
+/* « Retrouver quelqu'un » : une mini carte dessinée (moi, un pote, deux chemins qui se rejoignent). */
 .cta {
-  display: flex;
-  align-items: center;
-  gap: 14px;
+  position: relative;
+  display: block;
+  overflow: hidden;
   width: 100%;
-  min-height: 84px;
-  padding: 16px 20px;
+  height: 188px;
+  padding: 0;
   border: 0;
   border-radius: var(--r-card);
-  background: var(--accent);
-  color: var(--on-accent);
+  background: #171513;
+  color: var(--text);
   box-shadow: var(--shadow);
   text-align: left;
   text-decoration: none;
   cursor: pointer;
-  transition: background-color 120ms ease, transform 120ms ease;
+  transition: transform 120ms ease, border-color 120ms ease;
 }
 
 .cta:active {
-  background: var(--accent-press);
   transform: scale(0.98);
 }
 
-.icon {
-  display: inline-flex;
-  flex: none;
+.cta:focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: 3px;
+}
+
+/* ------------------------------------------------------------------ Carte */
+/* La carte au-dessus, le bouton orange d'origine en dessous. */
+.map {
+  position: absolute;
+  inset: 0 0 80px;
+}
+
+.streets {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.streets path {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.road path {
+  stroke: #2c2926;
+  stroke-width: 9;
+}
+
+.lane path {
+  stroke: #24211f;
+  stroke-width: 4;
+}
+
+.river {
+  stroke: #1b3442;
+  stroke-width: 16;
+}
+
+.streets .park {
+  fill: #1a2e25;
+  stroke: none;
+}
+
+.trail {
+  stroke: var(--accent);
+  stroke-width: 4;
+  stroke-dasharray: 1 9;
+  animation: walk 1.6s linear infinite;
+}
+
+.trailBack {
+  stroke: #3ee0b0;
+}
+
+@keyframes walk {
+  to {
+    stroke-dashoffset: -20;
+  }
+}
+
+/* Point de rendez-vous */
+.meet {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+.meetDot,
+.meetPulse {
+  position: absolute;
+  left: -7px;
+  top: -7px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+}
+
+.meetDot {
+  border: 3px solid #171513;
+  background: #f7f2ea;
+}
+
+.meetPulse {
+  background: rgba(247, 242, 234, 0.5);
+  animation: pulse 2s ease-out infinite;
+}
+
+/* Les deux potes */
+.person {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  transform: translate(-50%, -50%);
+}
+
+.person > span:last-child {
+  box-shadow: 0 0 0 3px #171513, 0 0 0 5px #f7f2ea;
+}
+
+.mePerson > span:last-child {
+  box-shadow: 0 0 0 3px #171513, 0 0 0 5px var(--accent);
+}
+
+.livePerson > span:last-child {
+  box-shadow: 0 0 0 3px #171513, 0 0 0 5px #3ee0b0;
+}
+
+.halo {
+  position: absolute;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: rgba(255, 90, 31, 0.45);
+  animation: pulse 2.2s ease-out infinite;
+}
+
+@keyframes pulse {
+  from {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.4);
+  }
+}
+
+.unknown {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 2px dashed #f7f2ea;
+  border-radius: 50%;
+  background: #24211f;
+  color: #f7f2ea;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 900;
+}
+
+/* ------------------------------------------------------------------ Bandeau */
+.band {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
   align-items: center;
-  justify-content: center;
+  gap: 14px;
+  height: 80px;
+  padding: 0 16px 0 20px;
+  background: var(--accent);
+  color: var(--on-accent);
+  transition: background-color 120ms ease;
+}
+
+.cta:active .band {
+  background: var(--accent-press);
+}
+
+.text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* Une seule ligne : le bandeau ne doit jamais monter sur les avatars. */
+.title {
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.subtitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  opacity: 0.8;
+}
+
+.liveDot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--on-accent);
+  animation: blink 1.6s ease-in-out infinite;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.go {
+  display: grid;
+  flex: none;
+  place-items: center;
   width: 48px;
   height: 48px;
   border-radius: 50%;
@@ -33,22 +239,16 @@
   color: var(--accent);
 }
 
-.text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
+@media (prefers-reduced-motion: reduce) {
+  .trail,
+  .halo,
+  .meetPulse,
+  .liveDot {
+    animation: none;
+  }
 
-.title {
-  font-family: var(--font-display);
-  font-size: 20px;
-  font-weight: 800;
-  line-height: 1.15;
-}
-
-.subtitle {
-  font-size: 14px;
-  font-weight: 600;
-  opacity: 0.8;
+  .halo,
+  .meetPulse {
+    display: none;
+  }
 }
